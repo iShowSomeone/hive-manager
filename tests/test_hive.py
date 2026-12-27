@@ -6055,6 +6055,42 @@ esac
         return self.subprocess.run(['sh', os.path.join(self.copy, 'install.sh'), *args], env=self.env, capture_output=True, text=True,
                                    input='')
 
+    def answer(self, *answers):
+        done = self.subprocess.run(['sh', os.path.join(self.copy, 'install.sh')], env=dict(self.env, HIVE_ASK='1'), capture_output=True,
+                                   text=True, input=''.join(a + '\n' for a in answers))
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return done.stdout
+
+    DESKTOP = ('.local', 'share', 'applications', 'com.github.iShowSomeone.HiveManager.desktop')
+    CHOOSER = ('.local', 'share', 'dbus-1', 'services', 'org.freedesktop.impl.portal.desktop.hive.service')
+    FM = ('.local', 'share', 'dbus-1', 'services', 'org.freedesktop.FileManager1.service')
+
+    def test_pressing_enter_at_every_question_changes_nothing_system_wide(self):
+        out = self.answer('', '', '', '')
+        self.assertIn('default file manager', out)
+        self.assertNotIn('MimeType=', self.read(*self.DESKTOP))
+        self.assertFalse(self.exists(*self.CHOOSER))
+        self.assertFalse(self.exists(*self.FM))
+
+    def test_features_answered_yes_are_kept_by_enter_and_removed_by_no(self):
+        self.answer('y', 'y', 'y')                          # default (implies "Open with"), dialog, show in folder
+        self.assertIn('MimeType=', self.read(*self.DESKTOP))
+        self.assertIn('HiveManager.desktop', self.read('.config', 'mimeapps.list'))
+        self.assertTrue(self.exists(*self.CHOOSER))
+        self.assertTrue(self.exists(*self.FM))
+        self.answer('', '', '')                             # an update: Enter keeps what is on
+        self.assertTrue(self.exists(*self.CHOOSER))
+        self.assertTrue(self.exists(*self.FM))
+        self.assertIn('HiveManager.desktop', self.read('.config', 'mimeapps.list'))
+        self.answer('n', 'n', 'n', 'n')
+        self.assertNotIn('MimeType=', self.read(*self.DESKTOP))
+        self.assertNotIn('HiveManager.desktop', self.read('.config', 'mimeapps.list'))
+        self.assertFalse(self.exists(*self.CHOOSER))
+        self.assertFalse(self.exists(*self.FM))
+
+    def test_no_questions_without_a_terminal(self):
+        self.assertNotIn('[y/N]', self.run_script())
+
     def test_install_copies_the_program_and_writes_a_launcher(self):
         out = self.run_script()
         app = os.path.join(self.home, '.local', 'share', 'hive-manager')
