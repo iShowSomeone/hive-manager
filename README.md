@@ -22,17 +22,19 @@ Hive Manager needs Python 3.8+, GTK 4.6+, PyGObject 3.42+, pycairo and `xdg-util
 
 ### From source (recommended, all features)
 
-Download the source ZIP from the repository page, unzip it, open a terminal in that folder and run:
-
 ```
+git clone https://github.com/iShowSomeone/hive-manager.git
+cd hive-manager
 sh install.sh
 ```
+
+No `git`? Download the source ZIP from the repository page, unzip it, open a terminal in that folder and run `sh install.sh`.
 
 This installs for your user only, adds a menu entry and a `hive-manager` command, and offers to install any missing system
 packages with your distribution's package manager. Use `sh install.sh`, not `./install.sh`: downloaded files may not be executable.
 If `hive-manager` is not found in a terminal, add `~/.local/bin` to your `PATH`.
 
-To update, download the new version and run `sh install.sh` again. Your settings are kept. To remove it, run
+To update, run `git pull && sh install.sh` in that folder (or download the new ZIP and run `sh install.sh`). Your settings are kept. To remove it, run
 `sh install.sh --uninstall`.
 
 To try it without installing, run `python3 hive-manager.py`. There is no build step.
