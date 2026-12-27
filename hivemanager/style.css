@@ -1,0 +1,475 @@
+/* ---- BASE LAYER (must stay first). Widgets that none of our own rules colour used to keep the system theme's colours: on a
+ * dark system a light preset (Soft UI, Daylight) got light-grey text on its light surfaces and dark menus. Element selectors
+ * have the lowest specificity, so every rule below still wins; they only decide what nothing else decides. */
+window, dialog, popover, popover > contents, tooltip, tooltip.background { color: $fg; }
+button, modelbutton, dropdown, checkbutton, radiobutton, spinbutton, spinbutton text, entry, entry text, textview text, placeholder, row, list, listview { color: $fg; }
+entry, spinbutton, textview, textview text { caret-color: $fg; }
+entry placeholder, entry text placeholder, textview placeholder { color: $muted; }
+popover > contents { background-color: $menu_bg; background-image: none; border: 1px solid $fg_a12; box-shadow: 0 8px 24px $menu_shadow; }
+popover > arrow { background-color: $menu_bg; }
+tooltip.background { background-color: $menu_bg; background-image: none; border: 1px solid $fg_a12; }
+tooltip.background label { color: $fg; }
+popover.hive-menu scrolledwindow, popover.hive-menu viewport { background-color: transparent; background-image: none; }
+popover.hive-menu undershoot, popover.hive-menu overshoot { background-image: none; }
+/* Light presets on a dark system theme: everything we own is explicitly opaque and explicitly coloured,
+ * and no toplevel may ever be translucent. */
+window.hive-window, window.hive-prefs, window.hive-props, window.hive-help { opacity: 1; }
+popover.hive-menu > contents, popover.hive-menu.background > contents, popover.menu > contents { background-color: $menu_bg; background-image: none; color: $fg; }
+popover.hive-menu label, popover.hive-menu modelbutton, popover.hive-menu .hive-menu-item { color: $fg; }
+popover.hive-menu label.hive-menu-sub, popover.hive-menu label.hive-menu-accel { color: $muted; }
+popover.hive-menu .hive-menu-item:disabled, popover.hive-menu .hive-menu-item:disabled label { color: $fg_a25; }
+popover.hive-menu .hive-menu-item.danger, popover.hive-menu .hive-menu-item.danger label { color: $danger; }
+
+/* SPDX-License-Identifier: GPL-3.0-or-later
+ * Structural CSS for Hive Manager (compact). Dollar-name placeholders are filled from the active theme by app.py
+ * (string.Template), so every theme / preset restyles the chrome too. Widgets are created frameless (set_has_frame(False)),
+ * so nothing below has to fight the system theme. */
+
+window.hive-window,
+.hive-root {
+  background-color: $bg;
+  color: $fg;
+  font-size: $font_px;
+}
+
+/* ---- toolbar */
+.hive-topbar { padding: $p4 $p8; background-color: $toolbar_bg; border-bottom: 1px solid $line; }
+
+/* ---- the one and only title bar: a header bar that holds the toolbar (no separate theme title bar above it).
+ * Everything is fully opaque: with GNOME 51's ext-background-effect blur any translucent pixel (theme headerbar,
+ * CSD shadow margin, inspector at 72 %) is blurred against the wallpaper and looks smeared. */
+window.hive-window, window.hive-window.background, window.hive-window decoration { background-color: $bg; background-image: none; }
+headerbar.hive-topbar {
+  min-height: 0; padding: $p4 $p8; margin: 0; border: none; border-bottom: 1px solid $line; border-radius: 0;
+  background-image: none; background-color: $toolbar_bg; box-shadow: none; color: $fg;
+}
+headerbar.hive-topbar > windowhandle > box { min-height: 0; }
+headerbar.hive-topbar windowcontrols { margin: 0 0 0 6px; }
+headerbar.hive-topbar windowcontrols button { min-width: 22px; min-height: 22px; margin: 0 3px; padding: 0; }
+headerbar.hive-topbar button.hive-tool, headerbar.hive-topbar button.hive-nav, headerbar.hive-topbar button.hive-seg,
+headerbar.hive-topbar menubutton.hive-tool > button { min-height: $ctl_h; }
+window.admin headerbar.hive-topbar { border-bottom: 3px solid $danger; }
+
+.hive-navgroup { background-color: transparent; padding: 0; }
+button.hive-nav {
+  min-width: $ctl_h; min-height: $ctl_h; padding: 0; margin: 0 1px;
+  border-radius: $r_s; border: none; background-image: none; background-color: transparent;
+  box-shadow: none; color: $fg_a65;
+}
+button.hive-nav:hover { background-color: $hover_bg; color: $fg; }
+button.hive-nav:disabled { opacity: 0.28; }
+
+menubutton.hive-tool > button,
+button.hive-tool {
+  min-height: $ctl_h; min-width: $ctl_h; padding: 0 $p8; border-radius: $r_s; border: none;
+  background-image: none; background-color: transparent; color: $fg_a65; box-shadow: none;
+}
+menubutton.hive-tool > button:hover,
+button.hive-tool:hover { background-color: $hover_bg; color: $fg; }
+button.hive-tool.on { background-color: $accent_a25; color: $fg; }
+
+/* list / hive switch */
+.hive-segment { background-color: $fg_a05; border-radius: $r; padding: 2px; }
+button.hive-seg {
+  min-height: $seg_h; min-width: $ctl_h; padding: 0 $p8; margin: 0; border-radius: $r_s; border: none;
+  background-image: none; background-color: transparent; color: $fg_a65; box-shadow: none;
+}
+button.hive-seg:hover { color: $fg; }
+button.hive-seg.on { background-color: $accent; color: $accent_fg; }
+
+.hive-search {
+  min-width: 230px; min-height: $ctl_h; padding: 0 $p10; border-radius: $r;
+  border: 1px solid transparent; background-color: $fg_a05;
+}
+.hive-search image { color: $muted; margin-right: 6px; }
+.hive-search.active { border-color: $accent_a35; background-color: $accent_a18; }
+.hive-search.deep { border-color: $accent; }
+.hive-search label { color: $fg; }
+.hive-search.placeholder label { color: $muted; }
+
+/* ---- tabs */
+.hive-tabbar { padding: $p4 $p8 0 $p8; background-color: $toolbar_bg; border-bottom: 1px solid $line; }
+.hive-tabs { padding: 0; }
+.hive-tab {
+  min-height: $tab_h; padding: 0 $p4 0 $p12; border-radius: $r; background-color: transparent; color: $fg_a65;
+}
+.hive-tab:hover { background-color: $fg_a05; }
+.hive-tab.active { background-color: $fg_a08; color: $fg; }
+button.hive-tab-close {
+  min-width: 18px; min-height: 18px; padding: 0; margin: 0; border-radius: $r_s; border: none;
+  background-image: none; background-color: transparent; box-shadow: none; color: $muted; font-size: 11px;
+}
+button.hive-tab-close:hover { background-color: $fg_a12; color: $fg; }
+
+/* ---- pane header: breadcrumbs / path entry */
+.hive-pane-head { padding: $p2 $p6; border-bottom: 1px solid $line; }
+.hive-pane { background-color: $list_bg; }
+.hive-pathbox { background-color: transparent; border-radius: $r_s; padding: 0; min-height: 0; border: 1px solid transparent; }
+.hive-pane.active .hive-pathbox.multi { border-color: $accent_a35; }
+.hive-crumbs-scroll, .hive-crumbs { background: none; }
+.hive-crumbs { padding: 0; }
+
+label.hive-crumb { padding: $p2 $p7; margin: 0; border-radius: $r_s; color: $fg_a65; font-weight: 500; }
+label.hive-crumb.hover { background-color: $hover_bg; color: $fg; }
+label.hive-crumb.current { color: $fg; font-weight: bold; }
+label.hive-crumb.drop { background-color: $accent_a35; color: $fg; }
+button.hive-pathtool { min-width: 22px; min-height: 22px; padding: 0 4px; margin: 0 1px; border-radius: $r_s; border: none; background-image: none;
+  background-color: transparent; box-shadow: none; color: $fg_a65; }
+button.hive-pathtool:hover { background-color: $hover_bg; color: $fg; }
+button.hive-pathtool:disabled { opacity: 0.3; }
+label.hive-crumb-sep { color: $fg_a25; padding: 0; font-size: 11px; }
+.hive-status-pad { min-height: 0; }
+
+entry.hive-pathentry,
+entry.hive-rename-entry {
+  min-height: 26px; padding: 0 8px; border-radius: $r_s; border: 1px solid $accent_a35;
+  background-image: none; background-color: $surface_a93; color: $fg; box-shadow: none; caret-color: $accent;
+}
+entry.hive-pathentry { margin: 2px 0; }
+entry.hive-pathentry:focus-within,
+entry.hive-rename-entry:focus-within { border-color: $accent; }
+entry.hive-pathentry text selection,
+entry.hive-rename-entry text selection { background-color: $accent; color: $accent_fg; }
+
+/* ---- footer */
+.hive-statusbar { background-color: $status_bg; border-top: 1px solid $line; min-height: 0; padding-top: $p3; padding-bottom: $p3; }
+label.hive-hint { padding: $p2 $p12; color: $fg_a65; font-size: $font_sm; }
+label.hive-hint.flash { color: $accent; font-weight: bold; }
+label.hive-hint.error { color: $danger; font-weight: bold; }
+.hive-ops { padding: 0 $p14 0 0; }
+.hive-ops label { color: $fg_a65; font-size: 12px; }
+.hive-ops progressbar trough { min-height: 5px; min-width: 150px; border-radius: 999px; background-color: $fg_a12; border: none; }
+.hive-ops progressbar progress { min-height: 5px; border-radius: 999px; background-color: $accent; border: none; }
+.hive-ops button { min-height: 22px; padding: 0 $p9; border-radius: $r_s; border: none; background-image: none;
+  background-color: $fg_a08; color: $fg; box-shadow: none; font-size: 12px; }
+
+/* ---- menus (right-click, View, main) */
+popover.hive-menu { font-size: $font_sm; }
+popover.hive-menu > contents {
+  background-color: $menu_bg; background-image: none; border: 1px solid $fg_a12; border-radius: $r_l;
+  padding: $p3; color: $fg; box-shadow: 0 10px 28px $menu_shadow;
+}
+label.hive-menu-title { font-weight: bold; padding: $p3 $p8 0 $p8; }
+label.hive-menu-sub { color: $muted; font-size: 11px; padding: 0 $p8 $p2 $p8; }
+label.hive-menu-error { color: $danger; font-size: 12px; padding: 0 4px 2px 4px; }
+separator.hive-menu-sep { background-color: $line; min-height: 1px; margin: 2px 4px; }
+.hive-menu-tagrow { padding: $p4 $p8; }
+.hive-tagdot { min-width: 18px; min-height: 18px; padding: 0 1px; margin: 0; border-radius: 999px; font-size: 14px; }
+.hive-tagdot:hover { background-color: $fg_a12; }
+
+.hive-menu-item {
+  min-width: 150px; min-height: 0; padding: $p2 $p8; margin: 0; border-radius: $r_s; border: none;
+  background-image: none; background-color: transparent; color: $fg; box-shadow: none;
+}
+.hive-menu-item:hover,
+.hive-menu-item:focus { background-color: $accent_a18; }
+.hive-menu-item:disabled { color: $fg_a25; }
+.hive-menu-item.danger { color: $danger; }
+.hive-menu-item.danger:hover,
+.hive-menu-item.danger:focus { background-color: $danger_a22; }
+
+/* ---- inspector sidebar */
+.hive-side { background-color: $inspector_bg; border-left: 1px solid $line; }
+.hive-side-body { padding: $p10; }
+.hive-card { background-color: $fg_a05; border-radius: $r; padding: $p9 $p10; }
+label.hive-card-title { font-size: 10px; font-weight: bold; letter-spacing: 1px; color: $muted; }
+label.hive-side-name { font-size: 15px; font-weight: bold; }
+label.hive-side-sub { color: $muted; font-size: 11.5px; }
+label.hive-kv-key { color: $muted; font-size: 12px; }
+label.hive-kv-val { font-size: 12px; }
+label.hive-note { color: $muted; font-size: 11.5px; }
+label.hive-big { font-size: 20px; font-weight: bold; }
+.hive-chip { background-color: $fg_a08; border-radius: 999px; padding: 0 $p8; font-size: 11px; min-height: 18px; }
+.hive-chip.accent { background-color: $accent_a18; color: $accent; }
+.hive-chip.good { background-color: rgba(80, 200, 120, 0.18); color: rgb(110, 220, 140); }
+.hive-chip.warn { background-color: rgba(240, 180, 60, 0.18); color: rgb(245, 195, 90); }
+.hive-chip.bad { background-color: $danger_a22; color: $danger; }
+button.hive-mini {
+  min-height: $mini_h; padding: 0 $p12; border-radius: $r_s; border: none; background-image: none;
+  background-color: $fg_a08; color: $fg; box-shadow: none; font-size: 12px;
+}
+button.hive-mini:hover { background-color: $accent_a18; }
+button.hive-mini.danger { color: $danger; }
+menubutton.hive-mini > button { min-height: $mini_h; padding: 0 $p12; border-radius: $r_s; border: none; background-image: none;
+  background-color: $fg_a08; color: $fg; box-shadow: none; font-size: 12px; }
+menubutton.hive-mini > button:hover { background-color: $accent_a18; }
+.hive-tree-row { padding: 0 $p6; border-radius: $r_s; min-height: $tree_h; }
+.hive-tree-row:hover { background-color: $hover_bg; }
+.hive-tree-row.dim label.hive-tree-name { color: $muted; }
+label.hive-tree-name { font-size: 12px; }
+button.hive-toprow { min-height: 0; padding: 1px $p6; border: none; border-radius: $r_s; box-shadow: none; }
+button.hive-toprow:hover { background-color: $hover_bg; }
+label.hive-tree-size { font-size: 11px; color: $muted; }
+label.hive-tree-arrow { color: $muted; font-size: 10px; min-width: 12px; }
+.hive-side textview, .hive-side textview text { background-color: transparent; color: $fg; font-size: 11.5px; }
+.hive-side scrolledwindow.framed { background-color: $fg_a05; border-radius: $r_s; }
+.hive-side-empty { color: $muted; }
+.hive-side checkbutton label { font-size: 12px; }
+
+/* ---- dialogs, properties, preferences */
+button.hive-dialog-button {
+  min-height: $btn_h; padding: 0 $p16; border-radius: $r; border: none; background-image: none;
+  background-color: $fg_a08; color: $fg; box-shadow: none;
+}
+button.hive-dialog-button:hover { background-color: $accent_a18; }
+button.hive-dialog-button.suggested { background-color: $accent; color: $accent_fg; font-weight: bold; }
+button.hive-dialog-button.danger { background-color: $danger_a22; color: $danger; }
+window.hive-props { background-color: $bg; color: $fg; }
+window.hive-props.hive-solid { background-color: $surface_a93; background-image: none; }
+.hive-props-body { padding: $p22 $p26 $p20 $p26; }
+label.hive-props-title { font-size: 15px; font-weight: bold; }
+label.hive-props-key { color: $muted; }
+label.hive-props-value { color: $fg; }
+button.hive-props-close {
+  min-height: $btn_h; padding: 0 $p18; border-radius: $r; border: none; background-image: none;
+  background-color: $accent; color: $accent_fg; box-shadow: none; font-weight: bold;
+}
+window.hive-props list, window.hive-props listview { background-color: transparent; color: $fg; }
+window.hive-props row:selected { background-color: $select_bg; }
+window.hive-props checkbutton, window.hive-props label { color: $fg; }
+window.hive-props textview, window.hive-props textview text { background-color: $surface_a93; color: $fg; }
+window.hive-props dropdown button { border-radius: $r_s; border: none; background-image: none; background-color: $fg_a08; color: $fg; box-shadow: none; }
+
+/* ---- square preset look (Blueprint, Terminal): sharp corners on the chrome */
+window.style-square .hive-search,
+window.style-square .hive-pathbox,
+window.style-square .hive-navgroup,
+window.style-square .hive-card,
+window.style-square entry.hive-pathentry,
+window.style-square entry.hive-rename-entry,
+window.style-square button.hive-nav,
+window.style-square label.hive-crumb,
+window.style-square .hive-tab,
+window.style-square menubutton.hive-tool > button,
+window.style-square button.hive-tool,
+window.style-square button.hive-mini,
+window.style-square button.hive-dialog-button,
+window.style-square .hive-segment,
+window.style-square button.hive-seg,
+window.style-square .hive-place,
+window.style-square listview.hive-list > row,
+window.style-square button.hive-choice { border-radius: 3px; }
+window.style-square popover.hive-menu > contents { border-radius: 4px; }
+window.style-square .hive-menu-item { border-radius: 2px; }
+
+/* ---- places sidebar */
+.hive-places { background-color: $sidebar_bg; border-right: 1px solid $line; }
+.hive-places-body { padding: $p8 $p6 $p10 $p6; }
+label.hive-places-head { color: $muted; font-size: 10.5px; font-weight: bold; letter-spacing: 1px; padding: $p16 $p12 $p6 $p12; }
+.hive-place {
+  min-height: 0; padding: $p8 $p12 $p8 $p12; margin: 2px 0; border-radius: $r_s; border: none;
+  background-image: none; background-color: transparent; color: $fg; box-shadow: none;
+}
+.hive-place image, .hive-place .hive-fallback-icon { color: $fg_a65; margin-right: 9px; }
+.hive-place.offline { opacity: 0.6; }
+.hive-place:hover { background-color: $hover_bg; }
+.hive-place.active { background-color: $accent_a25; font-weight: bold; }
+.hive-place.active image, .hive-place.active .hive-fallback-icon { color: $accent; }
+.hive-place.drop { background-color: $select_bg; }
+
+/* ---- list (details) view */
+.hive-listhead { padding: 0 $p8 0 $p8; border-bottom: 1px solid $line; background-color: $fg_a03; }
+button.hive-colhead {
+  min-height: $head_h; padding: 0 $p10; margin: 0; border-radius: 0; border: none; background-image: none;
+  background-color: transparent; color: $fg_a65; box-shadow: none; font-size: $font_sm; font-weight: bold;
+}
+button.hive-colhead:hover { background-color: $fg_a05; color: $fg; }
+button.hive-colhead.sorted { color: $accent; }
+listview.hive-list { background-color: $list_bg; background-image: none; color: $fg; padding: $p2 $p4; }
+listview.hive-list > row label, listview.hive-list > row .hive-list-row label { color: $fg; }
+listview.hive-list > row label.hive-cell-sub, listview.hive-list > row label.hive-cell-dim { color: $muted; }
+listview.hive-list > row { min-height: $row_h; padding: 0 $p6; margin: 1px 0; border-radius: $r_s; background-color: transparent; }
+listview.hive-list > row:hover { background-color: $hover_row; }
+listview.hive-list > row:selected { background-color: $select_bg; color: $fg; }
+listview.hive-list > row:selected:hover { background-color: $select_bg; }
+listview.hive-list > row.hive-drop { background-color: $select_bg; }
+.hive-list-row label.hive-cell-sub { color: $muted; font-size: $font_sm; }
+.hive-list-row label.hive-cell-dim { color: $muted; font-size: $font_sm; }
+.hive-list-row.hidden-file { opacity: 0.6; }
+.hive-list-row image { color: $accent; }
+label.hive-empty { color: $muted; font-size: 15px; }
+
+/* ---- grid view (Nautilus-style icon grid) */
+gridview.hive-grid { background-color: $list_bg; background-image: none; color: $fg; padding: $p6 $p8; }
+gridview.hive-grid > child { padding: $p2; margin: 2px; border-radius: $r_s; background-color: transparent; }
+gridview.hive-grid > child:hover { background-color: $fg_a05; }
+gridview.hive-grid > child:selected { background-color: $select_bg; color: $fg; }
+gridview.hive-grid > child:selected:hover { background-color: $select_bg; }
+gridview.hive-grid > child label { color: $fg; }
+gridview.hive-grid > child label.hive-cell-sub { color: $muted; font-size: $font_sm; }
+.hive-tile.hive-drop { background-color: $select_bg; border-radius: $r_s; }
+.hive-tile.hive-cursor { box-shadow: inset 0 0 0 1px $accent; border-radius: $r_s; }
+.hive-tile.hidden-file { opacity: 0.6; }
+window.style-square gridview.hive-grid > child { border-radius: 3px; }
+
+/* ---- columns view (Miller columns) */
+.hive-miller-strip { background-color: $list_bg; }
+.hive-miller-col { border-right: 1px solid $line; background-color: $list_bg; }
+listview.hive-miller-list > row:selected { background-color: $accent_a25; }
+listview.hive-miller-list > row:selected:hover { background-color: $select_bg; }
+.hive-miller-row label.hive-chevron, label.hive-chevron { color: $muted; }
+scrolledwindow.hive-list-scroll, scrolledwindow.hive-list-scroll > viewport { background-color: $list_bg; background-image: none; }
+
+/* ---- preferences */
+.hive-swatch { min-width: 28px; min-height: 28px; border-radius: 999px; border: 2px solid $fg_a25; }
+.hive-colorrow colorbutton, .hive-colorrow button { min-height: 28px; min-width: 56px; }
+button.hive-link { padding: 0 $p6; min-height: 24px; border: none; background-image: none; background-color: transparent; box-shadow: none; color: $accent; font-size: $font_sm; }
+button.hive-link:hover { background-color: $accent_a10; }
+button.hive-choice { min-height: $choice_h; padding: 0 $p14; border-radius: $r_s; border: none; background-image: none;
+  background-color: $fg_a08; color: $fg; box-shadow: none; }
+button.hive-choice:hover { background-color: $accent_a18; }
+
+/* ---- sidebar drive usage + eject */
+levelbar.hive-usage { min-height: 4px; margin: 3px 0 2px 27px; }
+levelbar.hive-usage trough { min-height: 4px; border-radius: 999px; background-color: $fg_a12; border: none; }
+levelbar.hive-usage block.filled { min-height: 4px; border-radius: 999px; background-color: $accent; border: none; }
+levelbar.hive-usage block.empty { background-color: transparent; border: none; }
+levelbar.hive-usage.nearly-full block.filled { background-color: $danger; }
+.hive-place-eject { min-width: 22px; min-height: 22px; padding: 0; border-radius: $r_s; border: none; background-image: none;
+  background-color: transparent; box-shadow: none; color: $muted; }
+.hive-place-eject:hover { background-color: $fg_a12; color: $fg; }
+.hive-menu-icon { margin-right: 6px; -gtk-icon-size: 14px; color: $fg_a65; }
+label.hive-menu-accel { color: $muted; font-size: 11px; margin-left: 14px; }
+
+/* ---- administrator window: unmistakable */
+window.admin .hive-topbar { border-bottom: 3px solid $danger; }
+window.admin .hive-statusbar { background-color: $danger_a22; }
+window.admin label.hive-hint { color: $fg; }
+
+/* ---- wrapping rows (inspector) */
+.hive-wrap { background: none; }
+.hive-wrap > flowboxchild { padding: 0; margin: 0; min-height: 0; min-width: 0; background: none; outline: none; }
+
+/* ---- list columns: resize grips + keyboard cursor */
+.hive-colgrip { background: none; min-width: 5px; }
+.hive-colgrip:hover { background-color: $accent_a35; }
+.hive-list-row.hive-cursor { box-shadow: inset 0 0 0 1px $accent; border-radius: $r_s; }
+.hive-miller-row.hive-cursor { box-shadow: inset 0 0 0 1px $accent; border-radius: $r_s; }
+
+/* ---- preferences window: own header bar, opaque, theme-proof controls */
+window.hive-prefs, window.hive-prefs.background, window.hive-prefs decoration { background-color: $bg; background-image: none; color: $fg; font-size: $font_px; }
+headerbar.hive-prefs-bar { min-height: 0; padding: $p4 $p8; margin: 0; border: none; border-bottom: 1px solid $line; border-radius: 0;
+  background-image: none; background-color: $toolbar_bg; box-shadow: none; color: $fg; }
+headerbar.hive-prefs-bar windowcontrols button { min-width: 22px; min-height: 22px; margin: 0 3px; padding: 0; }
+label.hive-prefs-heading { font-weight: bold; color: $fg; }
+.hive-prefs-nav { background-color: $sidebar_bg; border-right: 1px solid $line; padding: $p14 $p10; }
+.hive-prefs-tab { min-height: 0; padding: $p9 $p14; margin: 1px 0; border-radius: $r_s; background-color: transparent; color: $fg_a65; }
+.hive-prefs-tab label { color: $fg_a65; }
+.hive-prefs-tab:hover { background-color: $hover_bg; }
+.hive-prefs-tab:hover label { color: $fg; }
+.hive-prefs-tab.on { background-color: $accent_a25; }
+.hive-prefs-tab.on label { color: $fg; font-weight: bold; }
+.hive-prefs-tab:focus-visible { outline: 2px solid $accent; outline-offset: -2px; }
+scrolledwindow.hive-prefs-scroll { background-color: $list_bg; }
+window.hive-prefs scrollbar slider { background-color: $fg_a25; border-radius: 999px; }
+.hive-prefs-result { padding: $p8 $p10; margin: 1px 0; border-radius: $r_s; background-color: $fg_a05; transition: $tr_ui; }
+.hive-prefs-result:hover { background-color: $accent_a25; }
+.hive-pref-hit { background-color: $accent_a25; border-radius: $r_s; }
+.hive-prefs-row { min-height: $prow_h; padding: $p8 0; border-bottom: 1px solid $line; }
+.hive-prefs-row:last-child { border-bottom: none; }
+.hive-prefs-page { padding: $p28 $p36 $p32 $p36; }
+label.hive-prefs-title { font-size: 1.6em; font-weight: bold; color: $fg; }
+label.hive-prefs-desc { color: $fg_a65; margin: 4px 0 8px 0; }
+label.hive-prefs-section { font-weight: bold; color: $fg; margin: 26px 0 4px 2px; font-size: 1.05em; }
+label.hive-prefs-note { color: $fg_a65; margin: 0 2px 10px 2px; }
+label.hive-prefs-hint { color: $fg_a65; font-size: $font_sm; margin-top: 2px; }
+.hive-prefs-group { background-color: $fg_a05; border-radius: $r_l; padding: $p4 $p18; margin: 6px 0 4px 0; border: 1px solid $line; }
+.hive-prefs-group button.hive-dialog-button { margin: 10px 0; }
+label.hive-prefs-groupname { color: $fg_a45; font-size: $font_sm; font-weight: bold; margin: 16px 12px 4px 12px; letter-spacing: 1px; }
+window.hive-prefs switch { min-width: 40px; min-height: 22px; margin: 0; padding: 0; border-radius: 999px; border: none; outline: none;
+  background-image: none; background-color: $fg_a12; box-shadow: none; color: transparent; }
+window.hive-prefs switch:checked { background-color: $accent; }
+window.hive-prefs switch label { color: transparent; font-size: 0; }
+window.hive-prefs switch slider { min-width: 16px; min-height: 16px; margin: 3px; border-radius: 999px; border: none;
+  background-image: none; background-color: $fg; box-shadow: none; }
+window.hive-prefs switch:checked slider { background-color: $accent_fg; }
+window.hive-prefs scale trough { min-height: 4px; border-radius: 999px; border: none; background-image: none; background-color: $fg_a12; }
+window.hive-prefs scale highlight { min-height: 4px; margin: 0; border-radius: 999px; border: none; background-image: none; background-color: $accent; }
+window.hive-prefs scale slider { min-width: 14px; min-height: 14px; margin: -5px; border-radius: 999px; border: none;
+  background-image: none; background-color: $accent; box-shadow: none; }
+window.hive-prefs scale value, window.hive-prefs scale label { color: $fg_a65; font-size: $font_sm; min-width: 34px; }
+window.hive-prefs spinbutton { min-height: 28px; padding: 0; border-radius: $r_s; border: none; background-image: none;
+  background-color: $fg_a08; color: $fg; box-shadow: none; }
+window.hive-prefs spinbutton text { color: $fg; background-color: transparent; background-image: none; min-height: 0; }
+window.hive-prefs spinbutton button { min-width: 24px; min-height: 0; padding: 0; border: none; background-image: none;
+  background-color: transparent; color: $fg; box-shadow: none; }
+window.hive-prefs spinbutton button:hover { background-color: $accent_a18; }
+
+/* ---- window buttons, dialog title bars and toggles: drawn by us, so the theme cannot make them big or faint */
+headerbar.hive-dlgbar { min-height: 0; padding: $p4 $p8; margin: 0; border: none; border-bottom: 1px solid $line; border-radius: 0;
+  background-image: none; background-color: $toolbar_bg; box-shadow: none; color: $fg; }
+.hive-wcbox { margin: 0 0 0 6px; }
+.hive-wc { min-width: 22px; min-height: 22px; margin: 0 2px; padding: 0; border-radius: 999px; background-color: transparent; color: $fg_a65; }
+.hive-wc:hover { background-color: $fg_a12; color: $fg; }
+.hive-wc.close:hover { background-color: $danger_a22; color: $danger; }
+window.style-square .hive-wc { border-radius: 3px; }
+.hive-toggle { transition: $tr_ui; min-width: 38px; min-height: 22px; padding: 0; border-radius: 999px; background-color: $fg_a12; border: 1px solid $fg_a25; }
+.hive-toggle:hover { border-color: $accent; }
+.hive-toggle.on { background-color: $accent; border-color: $accent; }
+.hive-toggle-knob { min-width: 16px; min-height: 16px; margin: 2px 2px 2px 2px; border-radius: 999px; background-color: $fg_a65; transition: $knob_tr; }
+.hive-toggle.on .hive-toggle-knob { margin-left: 18px; }
+.hive-toggle.on .hive-toggle-knob { background-color: $accent_fg; }
+.hive-toggle:focus-visible { outline: 2px solid $accent; outline-offset: 2px; }
+.hive-dlgbar { padding: $p4 $p8; background-color: $toolbar_bg; border-bottom: 1px solid $line; color: $fg; }
+/* the header bar's own padding is not applied on every theme: keep the window buttons off the window edge */
+headerbar.hive-topbar .hive-wcbox { margin: 0 8px; }
+
+/* ---- animations. The values come from animations.css_vars(): 'none' when the user turned a group off. */
+.hive-menu-item, .hive-place, .hive-prefs-tab, .hive-colhead, .hive-tagdot, .hive-colgrip, .hive-list-row,
+button.hive-tool, button.hive-nav, button.hive-seg, .hive-place-eject, .hive-tab, label.hive-crumb, button.hive-pathtool, .hive-search,
+.hive-wc, button.hive-tab-close, button.hive-dialog-button { transition: $tr_ui; }
+button.hive-dialog-button:active { transform: $press_tf; }
+.hive-place:hover, .hive-menu-item:hover { transform: $nudge_tf; }
+.hive-menu-item.pressing, .hive-place.pressing, .hive-prefs-tab.pressing, .hive-tagdot.pressing { transform: $press_tf; }
+button.hive-tool:active, button.hive-nav:active, button.hive-seg:active { transform: $press_tf; }
+@keyframes hive-pop-in {
+  from { opacity: 0; transform: translate(0px, -5px) scale(0.96); }
+  to { opacity: 1; transform: translate(0px, 0px) scale(1); }
+}
+@keyframes hive-row-in {
+  from { opacity: 0; transform: translate(0px, 7px); }
+  to { opacity: 1; transform: translate(0px, 0px); }
+}
+popover.hive-menu.hive-pop-in > contents { animation: $pop_anim; }
+.hive-list-row.hive-row-in { animation: $row_anim; }
+$row_delays
+@keyframes hive-tab-in {
+  from { opacity: 0; transform: translate(0px, -6px) scale(0.9); }
+  to { opacity: 1; transform: translate(0px, 0px) scale(1); }
+}
+@keyframes hive-flash-in {
+  from { opacity: 0; transform: translate(0px, 7px); }
+  to { opacity: 1; transform: translate(0px, 0px); }
+}
+.hive-tab.hive-tab-in { animation: $tab_anim; }
+label.hive-hint.hive-flash-in { animation: $flash_anim; }
+
+/* ---- third-party theme guard (solid / glass): no gradients, glows or inset shadows from a user's gtk.css */
+$guard_css
+
+/* ---- F-key bar (option fkey_bar) */
+.hive-fbar { background-color: $status_bg; padding: $p2 $p6; border-top: 1px solid $line; }
+.hive-fkey { padding: $p3 $p8; border-radius: $r_s; color: $fg_a65; }
+.hive-fkey:hover { background-color: $hover_bg; color: $fg; }
+label.hive-fkey-num { font-weight: bold; font-size: 10.5px; color: $accent; margin-right: 6px; }
+
+/* ---- ✓ button beside text fields, file-chooser bar */
+button.hive-tick { min-width: 30px; min-height: 30px; padding: 0; border-radius: 15px; background-color: $accent; color: $accent_fg; }
+button.hive-tick:hover { background-color: $accent; opacity: 0.85; }
+.hive-chooser-bar { background-color: $status_bg; padding: $p6 $p10; border-top: 1px solid $line; }
+label.hive-chooser-summary { color: $fg_a65; }
+
+button.hive-dialog-button.hive-default { box-shadow: 0 0 0 2px $accent; }
+
+/* ---- search bar (Ctrl+F) */
+.hive-searchbar { padding: $p6 $p10; background-color: $list_bg; border-bottom: 1px solid $line; }
+.hive-searchbar entry.hive-searchentry, .hive-searchbar searchentry.hive-searchentry { background-color: $fg_a05; color: $fg; border-radius: $r_s; min-height: 28px; }
+.hive-searchbar label.hive-search-status { color: $muted; font-size: $font_sm; }
+popover.hive-filters > contents { padding: 0; }
+popover.hive-filters label { color: $fg; }
+
+.hive-miller-grip { background-color: transparent; border-right: 1px solid $line; }
+.hive-miller-grip:hover { background-color: $accent_a35; }
+$surface_css
+
+.hive-places.drop-bookmark { background-color: $accent_a18; }
