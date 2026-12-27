@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Hive Manager
+Comment=Browse files as a honeycomb
+Exec=@EXEC@ %U
+Icon=@ICON@
+Terminal=false
+Categories=System;FileTools;FileManager;GTK;
+MimeType=inode/directory;
+Keywords=files;folders;browser;honeycomb;
+StartupNotify=true
+StartupWMClass=com.github.iShowSomeone.HiveManager

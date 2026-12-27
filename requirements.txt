@@ -1,0 +1,12 @@
+# Hive Manager has no pip dependencies. It needs these SYSTEM packages (pip cannot install GTK):
+#
+#   Debian / Ubuntu / Mint : python3 python3-gi python3-gi-cairo gir1.2-gtk-4.0 xdg-utils
+#   Fedora                 : python3 python3-gobject python3-cairo gtk4 xdg-utils
+#   Arch / Manjaro         : python python-gobject python-cairo gtk4 xdg-utils
+#   openSUSE               : python3 python3-gobject python3-gobject-cairo typelib-1_0-Gtk-4_0 xdg-utils
+#   Alpine                 : python3 py3-gobject3 py3-cairo gtk4.0 xdg-utils
+#
+# Optional (each unlocks a feature): git, ffmpeg (ffprobe), p7zip, unrar, zstd, gvfs-backends + gvfs-fuse (network / drives).
+# Optional: gdk-pixbuf (gir1.2-gdkpixbuf-2.0 on Debian/Ubuntu) for image thumbnails — normally already installed with GTK.
+# Minimum versions: Python 3.8, GTK 4.6, PyGObject 3.42.
+# Run:  python3 hive-manager.py
