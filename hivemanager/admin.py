@@ -19,13 +19,9 @@ def is_root():
     return hasattr(os, 'geteuid') and os.geteuid() == 0
 
 
-def in_flatpak():
-    return os.path.exists('/.flatpak-info')
-
-
 def available():
     """True when an administrator window can be started from here."""
-    if is_root() or in_flatpak():
+    if is_root():
         return False
     return bool(shutil.which('pkexec'))
 

@@ -18,7 +18,7 @@ drawing code of [Hive Launcher](https://ishowsomeone.github.io/). It runs on any
 
 ## Install
 
-Hive Manager needs Python 3.8+, GTK 4.6+, PyGObject 3.42+, pycairo and `xdg-utils`. Pick one of the three ways below.
+Hive Manager needs Python 3.8+, GTK 4.6+, PyGObject 3.42+, pycairo and `xdg-utils`. Pick one of the two ways below.
 
 ### From source (recommended, all features)
 
@@ -50,28 +50,6 @@ makepkg -si
 pacman installs the required packages (`python`, `python-gobject`, `python-cairo`, `gtk4`, `xdg-utils`, `shared-mime-info`).
 It lists the optional ones after installation; install those you want. The package does not include `install.sh`, so for the
 system integrations see [Desktop integration](#desktop-integration). Remove it with `sudo pacman -R hive-manager`.
-
-### Flatpak (experimental)
-
-The manifest has **not yet been tested with a real Flatpak build**. You need `flatpak`, `flatpak-builder` and the Flathub
-remote (used here only to download the runtime). From the source folder:
-
-```
-flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-flatpak-builder --user --install --install-deps-from=flathub --force-clean build-dir flatpak/com.github.iShowSomeone.HiveManager.yml
-flatpak run com.github.iShowSomeone.HiveManager
-```
-
-If you were given a `.flatpak` file instead, run `flatpak install --user <file>.flatpak`.
-
-The Flatpak differs from the other installs:
-
-- **Cloud storage is off** until you turn it on (see [Cloud storage](#cloud-storage)).
-- It cannot replace the Open / Save dialog of other apps, and has no administrator mode.
-- Optional programs (git, ffmpeg, 7-Zip, zstd) and Pillow are not inside it, so those features are skipped.
-- Your own terminal, scripts and custom actions may not work, because programs are started inside the sandbox.
-- It can read and write your whole file system (`--filesystem=host`), as a file manager needs to.
-- Its settings are stored separately, under `~/.var/app/com.github.iShowSomeone.HiveManager/`.
 
 ### Required packages, if you install them yourself
 
@@ -111,7 +89,7 @@ sh install.sh --help             # every option
 Boxes or GIMP 2 only ask the portal when it is set; log out and in once. With `xdg-desktop-portal` older than 1.20.1 it also copies
 `hive.portal` to `/usr/share` (password asked). A dialog a program builds itself without the portal cannot be replaced.
 
-With the Arch package or the Flatpak, you can still make Hive Manager the default folder opener:
+With the Arch package, you can still make Hive Manager the default folder opener:
 
 ```
 xdg-mime default com.github.iShowSomeone.HiveManager.desktop inode/directory
@@ -194,9 +172,6 @@ remotes. They need `rclone` and FUSE 3 (MEGA can use MEGAcmd instead); the **Ins
 
 - Deleting on Google Drive, OneDrive, Dropbox or Box moves the item to the provider's trash. Elsewhere it is permanent, and Hive
   Manager asks first.
-- **Flatpak:** a sandbox cannot mount cloud folders. **Turn on Cloud features** on the Cloud page (or run
-  `flatpak run com.github.iShowSomeone.HiveManager --set flatpak_cloud_host=true`) lets Hive Manager run `rclone`, `fusermount`
-  and the tool installer on your computer, outside the sandbox. You can turn it off on the same page.
 
 ## Customising
 
@@ -242,7 +217,7 @@ hive-manager --backup-settings [FILE]     copy the settings (default: a dated fi
 hive-manager --restore-settings FILE      use those settings (the current ones are kept aside)
 hive-manager --reset-settings [--yes]     forget all settings and presets (the old file is kept aside; asks first)
 
-hive-manager --doctor [--json]            check Python, GTK, helper programs, settings, cloud tools, Flatpak, whether a window is open
+hive-manager --doctor [--json]            check Python, GTK, helper programs, settings, cloud tools, whether a window is open
 hive-manager --is-running                 exit status 0 when a window is open, 1 when not
 hive-manager --quit                       close the running Hive Manager
 hive-manager --cloud-list                 your cloud accounts and whether they are connected
@@ -254,8 +229,6 @@ hive-manager --version | --help
 
 If Hive Manager is open, `--set`, `--restore-settings` and `--reset-settings` tell you so: the open program keeps its own copy of
 the settings and saves it again, so close it first (or change the setting in Preferences).
-
-With the Flatpak, write `flatpak run com.github.iShowSomeone.HiveManager` in place of `hive-manager`.
 
 ## Troubleshooting
 
@@ -279,7 +252,7 @@ The tests need `python3-gi` but no display. Set `HIVE_TESTS_FAKE_GTK=1` to use t
 | `hivemanager/` | the program: `window.py`, `pane.py`, the views, the inspector, file operations, settings |
 | `hivemanager/cloud/` | cloud accounts and the tool installer |
 | `tests/`, `tools/` | tests and developer helpers |
-| `flatpak/`, `packaging/arch/`, `data/` | packaging files and icons |
+| `packaging/arch/`, `data/` | packaging files and icons |
 | `install.sh` | the installer |
 
 ## Licence

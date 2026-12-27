@@ -682,7 +682,7 @@ created=""
 mkdir -p "$apps" "$icons" "$state"
 write_launcher
 write_completions
-cp "$here/flatpak/$id.svg" "$icon"
+cp "$here/data/icons/hicolor/scalable/apps/$id.svg" "$icon"
 EXEC_VALUE="$desktop_exec" ICON_VALUE="$icon" awk '
 function repl(s, tok, val,   i) { while ((i = index(s, tok)) > 0) s = substr(s, 1, i - 1) val substr(s, i + length(tok)); return s }
 { print repl(repl($0, "@EXEC@", ENVIRON["EXEC_VALUE"]), "@ICON@", ENVIRON["ICON_VALUE"]) }

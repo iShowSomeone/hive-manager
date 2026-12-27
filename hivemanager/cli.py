@@ -67,7 +67,7 @@ def build_parser():
     info.add_argument('--list', dest='list_what', choices=OPTION_LISTS, metavar='WHAT',
                       help='list what can be chosen: ' + ', '.join(OPTION_LISTS))
     info.add_argument('--list-presets', action='store_true', help='same as --list presets')
-    info.add_argument('--doctor', action='store_true', help='check this system: Python, GTK, helper programs, settings, cloud tools, Flatpak')
+    info.add_argument('--doctor', action='store_true', help='check this system: Python, GTK, helper programs, settings, cloud tools')
     info.add_argument('--config-path', action='store_true', help='print where the settings file is')
     info.add_argument('--config-show', nargs='?', const='*', metavar='KEY', help='print the effective settings (or one of them)')
     info.add_argument('--cloud-list', action='store_true', help='list your cloud accounts and whether they are connected')
@@ -373,16 +373,6 @@ def doctor_report():
         pass
     add({'ok': 'ok', 'missing': 'info'}.get(state, 'warn'), 'settings', f'{path}  [{state}]  ({backups} daily backups)')
     # cloud
-    from .cloud import detect
-    if detect.in_flatpak():
-        from .cloud import host
-        host.configure_from_settings()
-        if host.enabled():
-            status = host.reachable()
-            add('ok' if status.ok else 'warn', 'flatpak', 'Flatpak, Cloud features run on your computer (host mode)'
-                + ('' if status.ok else f'  but the sandbox may not start programs there yet: {host.OVERRIDE_COMMAND}'))
-        else:
-            add('info', 'flatpak', 'Flatpak: Cloud features are off (turn them on in Preferences > Cloud, or: hive-manager --set flatpak_cloud_host=true)')
     rclone = _tool('rclone') or ''
     fuse = _tool('fusermount3') or _tool('fusermount')
     add('ok' if rclone else 'info', 'rclone', rclone or 'not found (needed for cloud accounts; the Cloud page can install it)')
@@ -446,17 +436,6 @@ def cloud_action(kind, name, out, err, manager=None, timeout=120):
     """--cloud-connect / --cloud-disconnect. The mount is made by rclone and stays when this command ends: a Hive Manager window
     that opens later adopts it."""
     import threading
-    from .cloud import detect, host
-    if detect.in_flatpak():
-        host.configure_from_settings()
-        if not host.enabled():
-            err.write('hive-manager: Cloud features are off in this Flatpak. Turn them on in Preferences > Cloud, or run: '
-                      'hive-manager --set flatpak_cloud_host=true   (they then run rclone and fusermount on your computer)\n')
-            return 1
-        status = host.reachable()
-        if not status.ok:
-            err.write(f'hive-manager: this Flatpak may not start programs on your computer yet. Run once: {host.OVERRIDE_COMMAND}\n')
-            return 1
     if manager is None:
         from .cloud import manager as cloud_manager
         manager = cloud_manager.CloudManager()

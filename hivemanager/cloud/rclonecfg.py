@@ -4,10 +4,10 @@
 # Hive's PRIVATE rclone configuration (~/.config/hive-manager/rclone.conf, mode 0600, always passed with --config): the user's own
 # rclone remotes are never read or changed. Also: password obscuring through stdin and redaction of anything secret in log text.
 
+import subprocess
 import os
 import re
 
-from . import host
 
 from .. import config as hive_config
 
@@ -155,7 +155,7 @@ def extract_token(text):
     return json.dumps(data, separators=(',', ':'))
 
 
-def obscure(rclone, password, run=host.run):
+def obscure(rclone, password, run=subprocess.run):
     """rclone obscure (reversible, NOT encryption) with the password on stdin. -> the obscured text; raises RuntimeError on failure."""
     done = run([rclone, 'obscure', '-'], input=password, capture_output=True, text=True, timeout=15)
     if done.returncode != 0 or not (done.stdout or '').strip():

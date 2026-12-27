@@ -27,7 +27,7 @@ import tempfile
 import threading
 import zipfile
 
-from . import detect, host
+from . import detect
 
 RCLONE_BASE = 'https://downloads.rclone.org'
 MEGA_BASE = 'https://mega.nz/linux/repo'
@@ -77,7 +77,7 @@ UBUNTU_CODENAMES = {'focal': '20.04', 'jammy': '22.04', 'mantic': '23.10', 'nobl
 DEBIAN_CODENAMES = {'bullseye': '11', 'bookworm': '12', 'trixie': '13', 'forky': '14'}
 
 
-def package_manager_for(ids, finder=None, exists=host.exists):
+def package_manager_for(ids, finder=None, exists=os.path.exists):
     """-> manager key for these os-release ids ('' when unknown). `finder` (shutil.which) also confirms the binary and is used to
     guess on an unknown distribution; an ostree system (Silverblue, Kinoite, Bazzite...) uses rpm-ostree, never dnf."""
     ids = {str(i).lower() for i in (ids or ())}
@@ -114,7 +114,7 @@ def machine_arch(machine=None):
     return table.get(m)
 
 
-def elevation(finder=host.which):
+def elevation(finder=shutil.which):
     """-> argv prefix that runs a command as root with a graphical password prompt: pkexec (polkit) or run0 (systemd >= 256);
     [] when neither exists (then Hive only shows the terminal command)."""
     for name, prefix in (('pkexec', ['pkexec']), ('run0', ['run0', '--background='])):
@@ -141,8 +141,6 @@ def needed_tools(env, engine='rclone', provider='', want_megacmd=False):
     """-> ['rclone', 'fuse', 'megacmd'] subset that is missing or unusable for this engine/provider. With no engine context (Cloud page)
     rclone + FUSE are checked; MEGAcmd only when asked for (`want_megacmd`) or when the engine is megacmd."""
     found = []
-    if getattr(env, 'flatpak', False) and not getattr(env, 'host_mode', False):
-        return found                                  # Cloud features are off in this Flatpak: nothing to install until the user turns them on
     problems = set(env.problems('rclone', provider=provider if engine == 'rclone' else ''))
     if engine == 'rclone' and problems & {'rclone', 'rclone_old', 'rclone_backend'}:
         found.append('rclone')
@@ -153,7 +151,7 @@ def needed_tools(env, engine='rclone', provider='', want_megacmd=False):
     return found
 
 
-def plan(env, tools, megacmd_source=None, finder=host.which, exists=host.exists, machine=None, mega_sources=None):
+def plan(env, tools, megacmd_source=None, finder=shutil.which, exists=os.path.exists, machine=None, mega_sources=None):
     """-> [Step] for the missing `tools`. `megacmd_source` is the result of resolve_megacmd() (it needs the network and the package
     manager, so the dialog computes it in a worker first); `mega_sources` = existing MEGA software source files (for the clean step)."""
     manager = package_manager_for(env.distro, finder, exists)
@@ -200,7 +198,7 @@ def plan(env, tools, megacmd_source=None, finder=host.which, exists=host.exists,
     return steps
 
 
-def existing_mega_sources(env, finder=host.which, exists=host.exists, lister=os.listdir, reader=None):
+def existing_mega_sources(env, finder=shutil.which, exists=os.path.exists, lister=os.listdir, reader=None):
     """Software-source files of the package manager that point at mega.nz (added earlier by MEGA's packages or by hand)."""
     spec = MANAGERS.get(package_manager_for(env.distro, finder, exists))
     folder = spec.get('repos') if spec else ''
@@ -274,7 +272,7 @@ def parse_deb_packages(text, name, arch):
     return best
 
 
-def resolve_megacmd(env, run=host.run, fetch=None, head=None, finder=host.which, exists=host.exists, machine=None):
+def resolve_megacmd(env, run=subprocess.run, fetch=None, head=None, finder=shutil.which, exists=os.path.exists, machine=None):
     """Where MEGAcmd can come from: ('distro', package, '', '') / ('mega', file name, url, sha256, key url) / ('unavailable', reason, '', '').
     Asks the package manager first (no root), then MEGA's repository for exactly this release."""
     fetch = fetch or fetch_bytes
@@ -328,7 +326,7 @@ def resolve_megacmd(env, run=host.run, fetch=None, head=None, finder=host.which,
     return ('unavailable', 'no MEGA build for this release', '', '')
 
 
-def distro_has(manager, tool, run=host.run):
+def distro_has(manager, tool, run=subprocess.run):
     """Do the distribution's repositories offer `tool`? (asked without root; False when the manager cannot tell)."""
     spec = MANAGERS.get(manager)
     if not spec or not spec.get('query') or tool not in spec['names']:
@@ -439,7 +437,7 @@ def latest_rclone_version(fetch=None):
     return tuple(int(n) for n in text.split('.')) if text else None
 
 
-def install_official_rclone(dest=None, machine=None, fetch=None, downloader=None, run=host.run, progress=None, cancel=None, say=None):
+def install_official_rclone(dest=None, machine=None, fetch=None, downloader=None, run=subprocess.run, progress=None, cancel=None, say=None):
     """Download the current official rclone for this CPU, verify the zip against rclone's SHA256SUMS, unpack the binary into `dest`
     (detect.HIVE_BIN) atomically and check that it runs. -> version string. Raises InstallError."""
     dest = dest or detect.HIVE_BIN
@@ -549,7 +547,7 @@ class Installer:
     """Runs a plan in a worker thread. on_line(text) receives human-readable progress (main-thread marshalling is the caller's job);
     on_done(ok, message, details) at the end. Root steps are batched into ONE elevated call."""
 
-    def __init__(self, env, steps, run=host.run, popen=host.popen, finder=host.which, exists=host.exists, machine=None,
+    def __init__(self, env, steps, run=subprocess.run, popen=subprocess.Popen, finder=shutil.which, exists=os.path.exists, machine=None,
                  downloader=None, fetch=None, dest=None):
         self.env, self.steps = env, [s for s in steps if s.chosen and s.method in ('official', 'package', 'local', 'clean')]
         self._run, self._popen, self._finder, self._exists, self._machine = run, popen, finder, exists, machine
@@ -602,7 +600,7 @@ class Installer:
         if not prefix:
             cmd = manual_command(manager, [s.tool for s in steps if s.method == 'package'])
             raise InstallError('no_pkexec', 'No password dialog is available (pkexec / run0 are missing). Run in a terminal: ' + cmd)
-        work = tempfile.mkdtemp(prefix='hive-tools-', dir=host.shared_dir())      # (in a Flatpak the host must be able to read it)
+        work = tempfile.mkdtemp(prefix='hive-tools-')
         try:
             os.chmod(work, 0o755)                        # apt's _apt user must be able to read a local .deb
             local, keys = [], []

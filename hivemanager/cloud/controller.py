@@ -12,7 +12,7 @@ import signal
 import subprocess
 import time
 
-from . import accounts, errors, host, mountinfo, providers
+from . import accounts, errors, mountinfo, providers
 from .rclonecfg import redact
 
 MOUNT_TIMEOUT = 120.0           # rclone logs in and loads the file list BEFORE the mount appears: big MEGA accounts take a while
@@ -72,8 +72,8 @@ def find_mount_pid(mountpoint, proc_root='/proc'):
 class MountController:
     """rclone engine."""
 
-    def __init__(self, account, rclone, config, fusermount, state_dir, cache_dir, profile='balanced', popen=host.popen,
-                 run=host.run, mounted=None, other_mounts=(), clock=time.monotonic, sleep=time.sleep, environ=None, rclone_version=None, warm=True, home=None):
+    def __init__(self, account, rclone, config, fusermount, state_dir, cache_dir, profile='balanced', popen=subprocess.Popen,
+                 run=subprocess.run, mounted=None, other_mounts=(), clock=time.monotonic, sleep=time.sleep, environ=None, rclone_version=None, warm=True, home=None):
         self.account, self.rclone, self.config, self.fusermount = account, rclone, config, fusermount
         self.state_dir, self.cache_dir, self.profile = state_dir, cache_dir, profile
         self._popen, self._run, self._clock, self._sleep, self._environ = popen, run, clock, sleep, environ
@@ -341,7 +341,7 @@ class MegaCmdController(MountController):
             return None
 
 
-def diagnose_megacmd(run=host.run):
+def diagnose_megacmd(run=subprocess.run):
     """-> (ok, text): does the installed MEGAcmd offer the fuse commands Hive uses? (checks `mega-help`)."""
     try:
         done = run(providers.MEGACMD['help'], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
@@ -391,7 +391,7 @@ def classify_megacmd_login(transcript, code, asked_password, asked_code, returnc
     return errors.explain(clean)
 
 
-def megacmd_login(email, password, code='', popen=host.popen, timeout=90.0, clock=time.monotonic, argv_fallback=True):
+def megacmd_login(email, password, code='', popen=subprocess.Popen, timeout=90.0, clock=time.monotonic, argv_fallback=True):
     """Sign in to MEGAcmd without a terminal window. The order is the one a person sees: e-mail and password first; a two-factor code
     is used or asked for only when MEGA asks for it. -> Result with code 'needs_code' (MEGA wants a second factor that was not given),
     'bad_code', 'bad_credentials', 'timeout', 'megacmd'...

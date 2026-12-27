@@ -10,11 +10,6 @@ venv/
 *.tmp
 config.json.bak
 
-# Flatpak build output
-.flatpak-builder/
-build-dir/
-repo/
-*.flatpak
 
 # editors / OS
 .idea/

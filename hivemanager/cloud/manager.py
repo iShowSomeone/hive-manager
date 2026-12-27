@@ -13,7 +13,7 @@ import threading
 import time
 
 from . import accounts as acc
-from . import controller, detect, errors, host, mountinfo, providers, rclonecfg
+from . import controller, detect, errors, mountinfo, providers, rclonecfg
 
 AUTH_URL = re.compile(r'https?://127\.0\.0\.1:\d+/auth\?[^\s"\'<>]+')
 
@@ -63,8 +63,8 @@ class SignIn:
 
 
 class CloudManager:
-    def __init__(self, notify=None, profile_getter=None, env_getter=None, accounts_path=None, config_path=None, popen=host.popen,
-                 run=host.run, mounted=None, home=None, state_root=None, cache_base=None):
+    def __init__(self, notify=None, profile_getter=None, env_getter=None, accounts_path=None, config_path=None, popen=subprocess.Popen,
+                 run=subprocess.run, mounted=None, home=None, state_root=None, cache_base=None):
         self.home, self._state_root, self._cache_base = home, state_root, cache_base
         self.notify = notify or (lambda account_id: None)
         self._profile = profile_getter or (lambda: 'balanced')

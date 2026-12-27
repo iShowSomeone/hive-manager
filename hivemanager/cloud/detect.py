@@ -10,7 +10,6 @@ import re
 import shutil
 import subprocess
 
-from . import host
 
 MIN_RCLONE = (1, 60, 0)
 HIVE_BIN = os.path.join(os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'hive-manager', 'bin')
@@ -32,10 +31,6 @@ def which(name, finder=shutil.which, extra=EXTRA_DIRS, own=None):
         if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
     return ''
-
-
-def in_flatpak(exists=os.path.exists):
-    return exists('/.flatpak-info')
 
 
 def parse_version(text):
@@ -101,11 +96,10 @@ def os_release(reader=None):
 class Environment:
     """What the Cloud page needs to know. `problems(engine)` lists what is missing for an engine, in plain codes."""
 
-    def __init__(self, rclone='', rclone_ver=None, fusermount='', dev_fuse=False, megacmd='', flatpak=False, distro=(), backends=None,
-                 own_rclone=False, release=None, host_mode=False, host_error=''):
-        self.host_mode, self.host_error = host_mode, host_error      # Flatpak: the tools run on the user's computer (cloud/host.py)
+    def __init__(self, rclone='', rclone_ver=None, fusermount='', dev_fuse=False, megacmd='', distro=(), backends=None,
+                 own_rclone=False, release=None):
         self.rclone, self.rclone_version, self.fusermount, self.dev_fuse = rclone, rclone_ver, fusermount, dev_fuse
-        self.megacmd, self.flatpak, self.distro = megacmd, flatpak, set(distro)
+        self.megacmd, self.distro = megacmd, set(distro)
         self.backends = set(backends) if backends else None       # None = unknown (never blocks)
         self.own_rclone, self.release = own_rclone, dict(release or {})
 
@@ -113,13 +107,9 @@ class Environment:
         return not name or self.backends is None or name in self.backends
 
     def problems(self, engine='rclone', provider=''):
-        """Missing pieces for an engine (and, for rclone, for one provider's backend) as codes: flatpak, rclone, rclone_old,
+        """Missing pieces for an engine (and, for rclone, for one provider's backend) as codes: rclone, rclone_old,
         rclone_backend, megacmd, fuse, dev_fuse."""
         found = []
-        if self.flatpak and not self.host_mode:
-            return ['flatpak']                     # one clear message and a button, not a list of missing tools
-        if self.flatpak and self.host_error:
-            return ['flatpak_host']
         if engine == 'rclone':
             if not self.rclone:
                 found.append('rclone')
@@ -147,24 +137,12 @@ def _backend_of(provider):
 
 def environment(finder=shutil.which, exists=os.path.exists, run=subprocess.run, os_reader=None, own=None):
     own = HIVE_BIN if own is None else own
-    sandboxed = in_flatpak(exists)
-    host_mode = False
-    if sandboxed and host.enabled():            # Cloud features in a Flatpak: look on the user's computer, not in the sandbox
-        host_mode = True
-        status = host.reachable()
-        if not status.ok:
-            return Environment(flatpak=True, host_mode=True, host_error=status.code or 'failed')
-        finder = host.which if finder is shutil.which else finder
-        exists = host.exists if exists is os.path.exists else exists
-        run = host.run if run is subprocess.run else run
-        os_reader = host.os_release if os_reader is None else os_reader
     rclone = which('rclone', finder, own=own)
     release = os_release_fields(os_reader)
     return Environment(
         rclone=rclone, rclone_ver=rclone_version(rclone, run) if rclone else None,
         fusermount=which('fusermount3', finder) or which('fusermount', finder), dev_fuse=exists('/dev/fuse'),
-        megacmd=which('mega-cmd', finder) or which('mega-whoami', finder), flatpak=sandboxed, host_mode=host_mode,
-        distro=os_release(lambda: '\n'.join(f'{k}={v}' for k, v in release.items())), backends=rclone_backends(rclone, run) if rclone else None,
+        megacmd=which('mega-cmd', finder) or which('mega-whoami', finder), distro=os_release(lambda: '\n'.join(f'{k}={v}' for k, v in release.items())), backends=rclone_backends(rclone, run) if rclone else None,
         own_rclone=bool(own) and rclone == os.path.join(own, 'rclone'), release=release)
 
 
@@ -189,14 +167,6 @@ def install_hint(problem, distro=()):
     if problem == 'megacmd':
         return ('MEGAcmd is not installed. Press “Install missing tools…”: it uses your distribution’s package or MEGA’s official one, '
                  'without adding MEGA’s software source.')
-    if problem == 'flatpak':
-        return ('You are using the Flatpak version of Hive Manager. Cloud folders are made by two small programs, rclone and FUSE, which '
-                'have to run on your computer itself rather than inside the Flatpak’s sandbox. If you turn Cloud features on, Hive Manager '
-                'runs just those tools (and, when you ask, their installer) on your computer; everything else stays in the sandbox. '
-                'You can turn it off again at any time.')
-    if problem == 'flatpak_host':
-        return ('Cloud features need this Flatpak to be allowed to start programs on your computer, and that permission is not set. '
-                'Run this once in a terminal, then press Check again:  ' + host.OVERRIDE_COMMAND)
     return ''
 
 

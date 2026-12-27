@@ -14,11 +14,11 @@ import gi
 gi.require_version('Gtk', '4.0')
 from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from .. import dialogkeys, runtime  # noqa: E402
+from .. import dialogkeys  # noqa: E402
 from ..log import log_warn  # noqa: E402
 from ..widgets import Toggle, compact_titlebar  # noqa: E402
 from . import accounts as acc  # noqa: E402
-from . import controller, detect, host, manager as manager_mod, providers, rclonecfg  # noqa: E402
+from . import controller, detect, manager as manager_mod, providers, rclonecfg  # noqa: E402
 
 
 def state_text(state, message='', provider=''):
@@ -279,45 +279,10 @@ def _copy(text):
 class EnvironmentBox(Gtk.Box):
     """What is installed (rclone, FUSE, MEGAcmd), "Install missing tools…" (tools.py: no terminal) and "Check again"."""
 
-    def __init__(self, on_change=None, prefs=None):
+    def __init__(self, on_change=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         self._on_change = on_change
-        self._prefs = prefs
         self.refresh(check=False)
-
-    # ---- Flatpak: the tools run on the user's computer (cloud/host.py), after the user said yes
-    def _remember_host(self, value):
-        """Store the choice. The options dict is the one the settings use; asking a window to save writes it to the file."""
-        runtime.options[host.OPTION] = bool(value)
-        owner = getattr(self._prefs, '_host', None)
-        if owner is None:
-            root = self.get_root()
-            owner = root.get_transient_for() if hasattr(root, 'get_transient_for') and root.get_transient_for() else root
-        if hasattr(owner, 'options'):
-            owner.options[host.OPTION] = bool(value)
-        if hasattr(owner, 'save_config'):
-            owner.save_config()
-        host.forget()
-        self.refresh(True)
-
-    def _flatpak_card(self):
-        self.append(_label(detect.install_hint('flatpak')))
-        for line in ('Hive Manager starts rclone and fusermount on your computer instead of inside the sandbox.',
-                     'Nothing else changes: browsing, thumbnails and everything else stay in the sandbox.',
-                     'If a tool is missing, one button installs it for you. Your computer asks for your password, like any software installation.',
-                     'You can switch it off again here whenever you like.'):
-            self.append(_label('•  ' + line, css='hive-props-key'))
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        row.append(_button('Turn on Cloud features', lambda: self._remember_host(True), suggested=True))
-        self.append(row)
-
-    def _flatpak_fix(self):
-        self.append(_label(detect.install_hint('flatpak_host')))
-        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        row.append(_button('Copy the command', lambda: _copy(host.OVERRIDE_COMMAND), suggested=True))
-        row.append(_button('Check again', lambda: self.refresh(True)))
-        row.append(_button('Turn off', lambda: self._remember_host(False)))
-        self.append(row)
 
     def refresh(self, check=True):
         child = self.get_first_child()
@@ -325,16 +290,8 @@ class EnvironmentBox(Gtk.Box):
             following = child.get_next_sibling()
             self.remove(child)
             child = following
-        if check:
-            host.forget()
         mgr = get_manager()
         env = mgr.check_environment() if (check or mgr.env is None) else mgr.env
-        if env.flatpak and not env.host_mode:
-            self._flatpak_card()
-            return
-        if env.flatpak and env.host_error:
-            self._flatpak_fix()
-            return
         missing = False
         if env.ready('rclone'):
             version = '.'.join(str(n) for n in (env.rclone_version or ())) or '?'
@@ -358,11 +315,7 @@ class EnvironmentBox(Gtk.Box):
                                                               provider='mega', on_done=lambda: self.refresh(True), update=not missing and bool(env.megacmd)),
                                suggested=missing))
         row.append(_button('Check again', lambda: self.refresh(True)))
-        if env.host_mode:
-            row.append(_button('Turn off Cloud features', lambda: self._remember_host(False)))
         self.append(row)
-        if env.host_mode:
-            self.append(_label('Cloud features are running through your computer (Flatpak). The tools above are the ones on your computer.', css='hive-props-key'))
         if self._on_change and check:
             self._on_change()
 
@@ -377,7 +330,7 @@ def build_page(prefs, box):
     """Preferences > Cloud (called by PreferencesWindow._build_cloud)."""
     mgr = get_manager()
     prefs._heading(box, 'Tools', first=True)
-    box.append(EnvironmentBox(prefs=prefs))
+    box.append(EnvironmentBox())
     prefs._heading(box, 'Accounts')
     holder = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
     box.append(holder)

@@ -6712,7 +6712,6 @@ class V318CloudPure(unittest.TestCase):
         self.assertTrue(good.ready())
         self.assertEqual(detect.Environment(rclone='/x', rclone_ver=(1, 66, 0), fusermount='/x/f', dev_fuse=False).problems(), ['dev_fuse'])
         self.assertEqual(detect.Environment(megacmd='', fusermount='/f', dev_fuse=True).problems('megacmd'), ['megacmd'])
-        self.assertIn('flatpak', detect.Environment(flatpak=True, rclone='/x', rclone_ver=(1, 66, 0), fusermount='/f', dev_fuse=True).problems())
 
     def test_mountinfo_parser_and_cloud_paths(self):
         from hivemanager.cloud import mountinfo
@@ -8431,7 +8430,7 @@ class ReleaseReview(unittest.TestCase):
 
     def test_no_personal_paths_or_development_notes_are_shipped(self):
         patterns = [re.compile(p) for p in (r'/run/media/(?!me/|user/)\w+/', r'/home/(?!user\b|you\b|name\b)\w+/', r'\bsalman\b', r'the assistant', r'\bsandbox\b.*\bno GTK')]
-        for folder in ('hivemanager', os.path.join('hivemanager', 'cloud'), 'tools', 'data', 'flatpak'):
+        for folder in ('hivemanager', os.path.join('hivemanager', 'cloud'), 'tools', 'data'):
             for name in sorted(os.listdir(os.path.join(self.ROOT, folder))):
                 path = os.path.join(self.ROOT, folder, name)
                 if not os.path.isfile(path) or name.endswith(('.pyc', '.mo', '.svg', '.png')):
@@ -8455,7 +8454,7 @@ class ReleaseReview(unittest.TestCase):
                     text = self._read(folder, name)
                     self.assertNotIn('i18n', text, f'{folder}/{name}')
                     self.assertNotIn('gettext', text, f'{folder}/{name}')
-        for script in ('install.sh', os.path.join('flatpak', 'com.github.iShowSomeone.HiveManager.yml')):
+        for script in ('install.sh',):
             self.assertNotIn('locale', self._read(script), script)
 
     def test_the_arch_package_declares_what_the_program_needs_and_installs_every_file(self):
@@ -8919,13 +8918,6 @@ class TerminalCommands(unittest.TestCase):
         text = self.run_cli('--doctor')[1]
         self.assertIn('Hive Manager system check', text)
 
-    def test_doctor_mentions_flatpak_when_sandboxed(self):
-        from unittest import mock
-        from hivemanager.cloud import detect
-        with mock.patch.object(detect, 'in_flatpak', lambda *a, **k: True):
-            rows = self.cli.doctor_report()
-        self.assertTrue([r for r in rows if r[1] == 'flatpak' and 'Cloud features are off' in r[2] and 'flatpak_cloud_host=true' in r[2]])
-
     def test_completion_scripts(self):
         import subprocess
         bash = self.run_cli('--completion', 'bash')[1]
@@ -8940,14 +8932,6 @@ class TerminalCommands(unittest.TestCase):
         code, out, _ = self.run_cli('--cloud-list')
         self.assertEqual(code, 0)
         self.assertIn('No cloud accounts', out)
-
-    def test_cloud_commands_refuse_inside_a_flatpak(self):
-        from unittest import mock
-        from hivemanager.cloud import detect
-        with mock.patch.object(detect, 'in_flatpak', lambda *a, **k: True):
-            code, _out, err = self.run_cli('--cloud-connect', 'Anything')
-        self.assertEqual(code, 1)
-        self.assertIn('Flatpak', err)
 
     def test_unknown_cloud_account(self):
         code, _out, err = self.run_cli('--cloud-connect', 'No Such Drive')
@@ -9002,199 +8986,6 @@ class TerminalCloudCommands(FakeRclone, unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         self.assertEqual(cli.cloud_action('connect', account['id'], out, err, manager=mgr, timeout=30), 1)
         self.assertIn('Broken', err.getvalue())
-
-
-# ============================================================================ Flatpak: Cloud features through the host
-class FlatpakHostMode(unittest.TestCase):
-    FAKE_SPAWN = """#!/bin/sh
-# stand-in for flatpak-spawn: --host, --directory=, --env= like the real one; FAKE_SPAWN_FAIL makes it refuse
-[ -n "$FAKE_SPAWN_FAIL" ] && { echo "Portal call failed: org.freedesktop.DBus.Error.ServiceUnknown" >&2; exit 1; }
-[ "$1" = "--host" ] && shift
-while :; do
-    case "$1" in
-        --directory=*) cd "${1#--directory=}" || exit 1; shift ;;
-        --env=*) export "${1#--env=}"; shift ;;
-        *) break ;;
-    esac
-done
-exec "$@"
-"""
-
-    def setUp(self):
-        from unittest import mock
-        from hivemanager import runtime
-        from hivemanager.cloud import host
-        self.host, self.runtime = host, runtime
-        self.tmp = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.bin = os.path.join(self.tmp, 'bin')
-        os.makedirs(self.bin)
-        with open(os.path.join(self.bin, 'flatpak-spawn'), 'w') as handle:
-            handle.write(self.FAKE_SPAWN)
-        os.chmod(os.path.join(self.bin, 'flatpak-spawn'), 0o755)
-        self.env = mock.patch.dict(os.environ, {'PATH': self.bin + os.pathsep + os.environ['PATH'], 'XDG_CACHE_HOME': os.path.join(self.tmp, 'cache')})
-        self.env.start()
-        self.addCleanup(self.env.stop)
-        self.sandbox = mock.patch.object(host, 'in_flatpak', lambda *a, **k: True)
-        self.sandbox.start()
-        self.addCleanup(self.sandbox.stop)
-        self.addCleanup(lambda: runtime.options.pop(host.OPTION, None))
-        self.addCleanup(host.forget)
-        host.forget()
-
-    def turn_on(self, value=True):
-        self.runtime.options[self.host.OPTION] = value
-        self.host.forget()
-
-    def test_off_means_nothing_changes(self):
-        self.assertFalse(self.host.enabled())
-        self.assertEqual(self.host.which('sh'), shutil.which('sh'))
-        self.assertTrue(self.host.exists('/'))
-        done = self.host.run(['echo', 'plain'], capture_output=True, text=True)
-        self.assertEqual(done.stdout.strip(), 'plain')
-
-    def test_outside_a_flatpak_the_option_does_nothing(self):
-        self.turn_on()
-        self.sandbox.stop()
-        try:
-            self.assertFalse(self.host.enabled())
-        finally:
-            self.sandbox.start()
-
-    def test_translate_builds_a_flatpak_spawn_command(self):
-        os.environ['HIVE_TEST_SAME'] = 'same'
-        argv, kw = self.host.translate(['rclone', 'mount', 'x:', '/m'], {'env': {'HIVE_TEST_SAME': 'same', 'RCLONE_X': 'y z'}, 'cwd': '/tmp',
-                                                                       'stdin': -3, 'start_new_session': True})
-        self.assertEqual(argv[:2], ['flatpak-spawn', '--host'])
-        self.assertIn('--directory=/tmp', argv)
-        self.assertIn('--env=RCLONE_X=y z', argv)
-        self.assertNotIn('--env=HIVE_TEST_SAME=same', argv)           # only what differs is passed on
-        self.assertEqual(argv[-4:], ['rclone', 'mount', 'x:', '/m'])
-        self.assertEqual(kw, {'stdin': -3, 'start_new_session': True})
-        os.environ.pop('HIVE_TEST_SAME')
-
-    def test_commands_run_through_the_host_with_env_and_folder(self):
-        self.turn_on()
-        done = self.host.run(['sh', '-c', 'echo "$FOO"; pwd'], env=dict(os.environ, FOO='bar'), cwd=self.tmp, capture_output=True, text=True)
-        self.assertEqual(done.stdout.split(), ['bar', os.path.realpath(self.tmp)])
-        import subprocess
-        process = self.host.popen(['cat'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-        out, _ = process.communicate('through the pipe')
-        self.assertEqual(out, 'through the pipe')                     # stdin/stdout reach the host command (rclone obscure uses this)
-
-    def test_lookups_ask_the_host(self):
-        self.turn_on()
-        self.assertEqual(self.host.which('sh'), shutil.which('sh'))
-        self.assertIsNone(self.host.which('definitely-not-a-program-xyz'))
-        self.assertTrue(self.host.exists('/etc'))
-        self.assertFalse(self.host.exists('/no/such/place'))
-
-    def test_the_permission_check(self):
-        self.turn_on()
-        self.assertTrue(self.host.check().ok)
-        os.environ['FAKE_SPAWN_FAIL'] = '1'
-        try:
-            status = self.host.check()
-        finally:
-            os.environ.pop('FAKE_SPAWN_FAIL')
-        self.assertEqual((status.ok, status.code), (False, 'denied'))
-        from unittest import mock
-        with mock.patch.dict(os.environ, {'PATH': '/nonexistent'}):
-            self.assertEqual(self.host.check().code, 'no_spawn')
-
-    def test_the_environment_in_a_flatpak_before_and_after_the_user_says_yes(self):
-        from unittest import mock
-        from hivemanager.cloud import detect
-        with mock.patch.object(detect, 'in_flatpak', lambda *a, **k: True):
-            off = detect.environment()
-            self.assertEqual((off.flatpak, off.host_mode, off.problems('rclone')), (True, False, ['flatpak']))
-            self.turn_on()
-            on = detect.environment()
-            self.assertEqual((on.flatpak, on.host_mode, on.host_error), (True, True, ''))
-            self.assertNotIn('flatpak', on.problems('rclone'))                       # the normal list (rclone, FUSE ...) takes over
-            os.environ['FAKE_SPAWN_FAIL'] = '1'
-            self.host.forget()
-            try:
-                blocked = detect.environment()
-            finally:
-                os.environ.pop('FAKE_SPAWN_FAIL')
-            self.assertEqual((blocked.host_mode, blocked.host_error, blocked.problems('rclone')), (True, 'denied', ['flatpak_host']))
-
-    def test_the_wording_is_friendly_and_complete(self):
-        from hivemanager.cloud import detect
-        text = detect.install_hint('flatpak')
-        for word in ('turn Cloud features on', 'rclone', 'any time'):
-            self.assertIn(word, text)
-        for scary in ('danger', 'warning', 'unsafe', 'risk', 'insecure', 'attack'):
-            self.assertNotIn(scary, text.lower())
-        fix = detect.install_hint('flatpak_host')
-        self.assertIn(self.host.OVERRIDE_COMMAND, fix)
-
-    def test_tools_are_only_installed_once_host_mode_is_on(self):
-        from hivemanager.cloud import detect, tools
-        off = detect.Environment(flatpak=True)
-        self.assertEqual(tools.needed_tools(off), [])
-        on = detect.Environment(flatpak=True, host_mode=True)
-        self.assertIn('rclone', tools.needed_tools(on))
-
-    def test_the_cloud_commands_explain_how_to_turn_it_on(self):
-        import io
-        from unittest import mock
-        from hivemanager import cli, config
-        from hivemanager.cloud import detect
-        os.environ['XDG_CONFIG_HOME'] = os.path.join(self.tmp, 'cfg')
-        self.addCleanup(os.environ.pop, 'XDG_CONFIG_HOME', None)
-        self.addCleanup(config._blocked.clear)
-        with mock.patch.object(detect, 'in_flatpak', lambda *a, **k: True):
-            out, err = io.StringIO(), io.StringIO()
-            self.assertEqual(cli.cloud_action('connect', 'x', out, err), 1)
-            self.assertIn('flatpak_cloud_host=true', err.getvalue())
-            self.assertEqual(cli.run_tools(cli.parse_args(['--set', 'flatpak_cloud_host=true']), out=io.StringIO(), err=io.StringIO()), 0)
-            self.runtime.options.pop(self.host.OPTION, None)
-            self.host.forget()
-            err = io.StringIO()
-            self.assertEqual(cli.cloud_action('connect', 'No Such Drive', io.StringIO(), err), 1)
-            self.assertIn('no cloud account called', err.getvalue())              # past the flatpak check: it is on and reachable
-            os.environ['FAKE_SPAWN_FAIL'] = '1'
-            self.runtime.options.pop(self.host.OPTION, None)
-            self.host.forget()
-            err = io.StringIO()
-            try:
-                self.assertEqual(cli.cloud_action('connect', 'x', io.StringIO(), err), 1)
-            finally:
-                os.environ.pop('FAKE_SPAWN_FAIL')
-            self.assertIn(self.host.OVERRIDE_COMMAND, err.getvalue())
-
-    def test_a_folder_the_host_can_read_is_used_for_downloads(self):
-        self.assertIsNone(self.host.shared_dir())
-        self.turn_on()
-        folder = self.host.shared_dir()
-        self.assertTrue(os.path.isdir(folder))
-        self.assertTrue(folder.startswith(os.path.join(self.tmp, 'cache')))
-
-    def test_the_manifest_grants_exactly_what_host_mode_needs(self):
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        with open(os.path.join(root, 'flatpak', 'com.github.iShowSomeone.HiveManager.yml'), encoding='utf-8') as handle:
-            text = handle.read()
-        self.assertIn(f'--talk-name={self.host.PERMISSION}', text)
-        self.assertIn(f'app-id: {self.host.APP_ID}', text)
-
-    def test_everything_that_starts_a_cloud_program_goes_through_the_host_functions(self):
-        import inspect
-        from hivemanager.cloud import controller, manager, rclonecfg, tools
-        host = self.host
-        checks = ((manager.CloudManager.__init__, 'popen', host.popen), (manager.CloudManager.__init__, 'run', host.run),
-                  (tools.Installer.__init__, 'popen', host.popen), (tools.Installer.__init__, 'run', host.run),
-                  (tools.Installer.__init__, 'finder', host.which), (tools.Installer.__init__, 'exists', host.exists),
-                  (rclonecfg.obscure, 'run', host.run), (controller.MountController.__init__, 'popen', host.popen))
-        for function, name, want in checks:
-            self.assertIs(inspect.signature(function).parameters[name].default, want, f'{function.__qualname__}({name}=...)')
-
-    def test_the_consent_is_a_setting_that_presets_do_not_touch(self):
-        from hivemanager import config, themes
-        self.assertIs(themes.DEFAULT_OPTIONS[self.host.OPTION], False)
-        self.assertIn(self.host.OPTION, themes.BEHAVIOUR_KEYS)
-        self.assertEqual(config.sanitize({self.host.OPTION: True}), {self.host.OPTION: True})
 
 
 if __name__ == '__main__':
