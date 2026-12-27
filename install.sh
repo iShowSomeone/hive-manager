@@ -9,14 +9,14 @@
 #                                      (your settings are kept; add --purge to delete them too, --yes to skip the question)
 #   sh install.sh --doctor             only check the current state (also shows your default file manager)
 #
-# Optional integrations (each one is off unless you ask, and --uninstall reverses all of them):
-#   --open-with        list Hive Manager in other apps' "Open with" for folders
-#   --default          make Hive Manager your default folder opener (the previous setting is remembered and restored)
-#   --file-chooser     use Hive Manager as the Open / Upload / Save dialog of other apps (browsers, Discord ...) instead of the
-#                      desktop's own chooser (xdg-desktop-portal); the desktop's chooser stays as the fallback
-#   --show-in-folder   let other apps' "Show in folder" start Hive Manager (a user D-Bus service that SHADOWS Nautilus/Dolphin/Thunar)
-#   --refresh          re-write the "Show in folder" service / file chooser backend that are ALREADY installed in the current
-#                      format (run it after updating Hive Manager; installs nothing new)
+# Optional integrations: the installer ASKS you about each one while it runs. Every one is off unless you answer yes, a feature that is
+# already on is offered again (answering no turns it off), and --uninstall reverses all of them:
+#   - make Hive Manager your default folder opener (the previous setting is remembered and restored)
+#   - list it in other apps' "Open with" for folders
+#   - use it as the Open / Upload / Save dialog of other apps (xdg-desktop-portal; the desktop's chooser stays as the fallback)
+#   - let other apps' "Show in folder" start it (a user D-Bus service that SHADOWS Nautilus/Dolphin/Thunar)
+# No questions are asked when there is no terminal to answer from, or with --yes. For unattended installs the features can be named:
+#   --default  --open-with  --file-chooser  --show-in-folder   (and --refresh rewrites the two services that are already installed)
 #
 # Options:
 #   --prefix DIR       put the program files in DIR/share/hive-manager and the command in DIR/bin (default: ~/.local)
@@ -114,6 +114,23 @@ if [ -z "$HOME" ] || [ ! -d "$HOME" ]; then echo "HOME is not set to a folder: n
 if [ ! -f "$here/hive-manager.py" ] || [ ! -d "$here/hivemanager" ]; then echo "Cannot find hive-manager.py and hivemanager/ next to this script: run it from the unpacked Hive Manager folder." >&2; exit 1; fi
 
 # ---------------------------------------------------------------------------------------------------- helpers
+# questions are asked only in a real terminal, and not with --yes or when a feature was named on the command line
+# (HIVE_ASK=1 lets the tests answer through a pipe)
+interactive=""
+if [ -z "$assume_yes" ] && { [ -t 0 ] || [ -n "${HIVE_ASK:-}" ]; }; then interactive=yes; fi
+ask() {      # ask "question" y|n  -> status 0 for yes; Enter or end of input takes the default
+    if [ "$2" = y ]; then hint="[Y/n]"; else hint="[y/N]"; fi
+    while :; do
+        printf '%s %s ' "$1" "$hint"
+        read -r answer || answer=""
+        case "${answer:-$2}" in
+            [Yy]|[Yy][Ee][Ss]) return 0 ;;
+            [Nn]|[Nn][Oo]) return 1 ;;
+            *) echo "  Please type y or n." ;;
+        esac
+    done
+}
+
 # ---------------------------------------------------------------------------------------------------- programs Hive Manager needs
 os_id() { [ -r /etc/os-release ] && . /etc/os-release 2>/dev/null; printf '%s %s' "${ID:-}" "${ID_LIKE:-}"; }
 
@@ -216,6 +233,10 @@ install_deps() {
     fi
     [ -n "$need_required" ] && echo "Programs: GTK 4 / PyGObject / pycairo for Python are missing (required)."
     [ -n "$need_optional" ] && echo "Programs: optional pieces missing:$need_optional"
+    if [ -n "$need_optional" ] && [ -n "$interactive" ] && ! ask "Install the optional programs too?" y; then
+        need_optional=""; mode=minimal
+        [ -z "$need_required" ] && return 0
+    fi
     if [ -e /run/ostree-booted ]; then
         echo "This is an image-based system (rpm-ostree): install the packages with  rpm-ostree install  or in a toolbox, then run this again."
         [ -n "$need_required" ] && return 1 || return 0
@@ -425,8 +446,8 @@ doctor() {
     echo "  then log out and in once (some desktops, GNOME Shell among them, read launchers only when the session starts)."
 }
 
-uninstall() {
-    changed_portal=""
+# turning one integration off (used by --uninstall and by answering "no" to a feature that is on)
+remove_default() {
     # an explicit "default folder opener" that points at us
     if explicit_ours; then
         old=""; [ -f "$prev" ] && old="$(cat "$prev")"
@@ -437,7 +458,14 @@ uninstall() {
         fi
     fi
     rm -f "$prev"
+}
+
+remove_service() {
     if service_is_ours; then rm -f "$service" && echo "Removed the \"Show in folder\" service."; fi
+}
+
+remove_file_chooser() {
+    changed_portal=""
     # the file chooser portal backend
     if portal_service_is_ours; then rm -f "$portal_service"; changed_portal=yes; fi
     if [ -f "$portal_file" ] && grep -q "$portal_name" "$portal_file"; then rm -f "$portal_file"; changed_portal=yes; fi
@@ -454,6 +482,12 @@ uninstall() {
     remove_env_file
     remove_system_portal_file
     if [ -n "$changed_portal" ]; then stop_old_backend; echo "Removed the file chooser portal backend: the desktop's own chooser is back."; restart_portal; fi
+}
+
+uninstall() {
+    remove_default
+    remove_service
+    remove_file_chooser
     rm -f "$desktop" "$icon"
     if [ -f "$app_dir/hive-manager.py" ] && [ -d "$app_dir/hivemanager" ]; then rm -rf "$app_dir" && echo "Removed the program files ($app_dir)."; fi
     if is_ours "$launcher"; then rm -f "$launcher" && echo "Removed the terminal launcher ($launcher)."; fi
@@ -670,6 +704,28 @@ if [ -z "$in_place" ]; then
     echo "Copying the program to $app_dir ..."
     install_program || exit 1
 fi
+# ---------------------------------------------------------------------------------------------------- optional features
+if [ -n "$interactive" ] && [ -z "$want_default$want_mime$want_portal$want_service$want_refresh" ]; then
+    echo
+    echo "Optional features. Press Enter to keep the choice in capitals."
+    on=n; explicit_ours && on=y
+    if ask "Make Hive Manager your default file manager (it opens folders)?" "$on"; then want_default=yes; want_mime=yes
+    elif [ "$on" = y ]; then remove_default; old_default="$(explicit_handler)"; fi
+    if [ -z "$want_default" ]; then
+        on=n; [ -f "$desktop" ] && grep -q '^MimeType=' "$desktop" && on=y
+        if ask "Show Hive Manager under \"Open with\" for folders?" "$on"; then want_mime=yes; fi
+    fi
+    on=n; portal_service_is_ours && on=y
+    if ask "Use Hive Manager as the Open / Save dialog of other apps (browsers, chat apps)?" "$on"; then
+        if [ "$on" = y ]; then want_refresh=yes; else want_portal=yes; fi
+    elif [ "$on" = y ]; then remove_file_chooser; fi
+    on=n; service_is_ours && on=y
+    if ask "Let other apps' \"Show in folder\" open Hive Manager instead of your current file manager?" "$on"; then
+        if [ "$on" = y ]; then want_refresh=yes; else want_service=yes; fi
+    elif [ "$on" = y ]; then remove_service; fi
+    echo
+fi
+
 # the Exec value. Inside double quotes \ " ` $ need a backslash; the .desktop string layer then needs every backslash doubled and
 # % written as %%. Values go through the environment so no sed/awk replacement can misread characters such as & | \ in a path.
 q=$(printf '%s' "$app/hive-manager.py" | sed -e 's/[\\"`$]/\\&/g')
@@ -734,10 +790,10 @@ echo "  program     $app"
 echo "  menu entry  look for \"Hive Manager\" in your application menu"
 echo "  command     $launcher   (tab completion for bash and fish installed; see: hive-manager --help)"
 echo "  profile     ${profile_result:-skipped}   (change it later: Preferences > Performance > Resource profile)"
-if [ -n "$want_default" ] || [ -n "$want_service" ] || [ -n "$want_mime" ] || [ -n "$want_portal" ]; then
+if [ -n "$want_default$want_service$want_mime$want_portal$want_refresh" ]; then
     echo "Only what you asked for was changed system-wide (see the lines above)."
 else
-    echo "Your default file manager was NOT changed (add --default if you want that)."
+    echo "Your default file manager was NOT changed (run sh install.sh again to turn on optional features)."
 fi
 case ":$PATH:" in *":$bin_dir:"*) ;; *) echo "Note: $bin_dir is not in your PATH: add it to start Hive Manager by typing  hive-manager  in a terminal." ;; esac
 if [ -n "$created" ]; then echo "Note: $data/icons did not exist before. The launcher uses the icon's full path so the dock logo should work; if it does not, log out and in once."; fi

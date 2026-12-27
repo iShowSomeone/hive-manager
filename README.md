@@ -39,6 +39,9 @@ To try it without installing, run `python3 hive-manager.py`. There is no build s
 
 ### Arch Linux (PKGBUILD)
 
+> **AUR package: coming soon.** Hive Manager is not on the AUR yet, because new AUR account registration is currently closed.
+> It will be published after registration reopens. Until then, build it from this repository as shown below.
+
 The recipe is in `packaging/arch/PKGBUILD`. It downloads the source of the matching release tag (`v<version>`), so it works once
 that release is published and `url=` in the file points to the repository. Then, on an up-to-date Arch system with `base-devel`:
 
@@ -66,34 +69,24 @@ Optional, each adds a feature: Pillow (faster photo thumbnails), `git`, `ffmpeg`
 
 ### Desktop integration
 
-These are all opt-in. With the source install, add the option to `install.sh`:
+While it runs, `sh install.sh` asks about each of these. All are off unless you answer yes:
 
-```
-sh install.sh                    # install: copies the program to ~/.local/share/hive-manager, adds the menu entry, the icon and the
-                                 #   "hive-manager" command; checks (and offers to install) the programs it needs; changes nothing else
-sh install.sh --open-with        # also list it in other apps' "Open with" for folders
-sh install.sh --default          # also make it the default folder opener (undone by --uninstall)
-sh install.sh --file-chooser     # also use it as the Open / Upload / Save dialog of other apps (xdg-desktop-portal)
-sh install.sh --show-in-folder   # also let other apps' "Show in folder" open it
-sh install.sh --refresh          # after updating: bring an already installed service / chooser to the current format
-sh install.sh --doctor           # check everything (also times the file chooser backend)
-sh install.sh --uninstall        # remove everything the script installed and restore your old settings (settings are kept)
-sh install.sh --uninstall --purge   # ... and delete your settings, presets, tags and caches too (asks first; --yes skips the question)
-sh install.sh --prefix DIR       # program in DIR/share/hive-manager, command in DIR/bin (default ~/.local)
-sh install.sh --in-place         # do not copy: run from this folder (developers)
-sh install.sh --help             # every option
-```
-```
+- make Hive Manager your default file manager;
+- list it under "Open with" for folders;
+- use it as the Open / Upload / Save dialog of other apps;
+- let other apps' "Show in folder" open it.
 
-`--file-chooser` also writes `~/.config/environment.d/90-hive-manager-portal.conf` (`GTK_USE_PORTAL=1`), because GTK 3 programs such as
-Boxes or GIMP 2 only ask the portal when it is set; log out and in once. With `xdg-desktop-portal` older than 1.20.1 it also copies
-`hive.portal` to `/usr/share` (password asked). A dialog a program builds itself without the portal cannot be replaced.
+To change your choices, run `sh install.sh` again: features that are on are offered again, and answering no turns them off.
+Log out and in once after turning on the file dialog. With older versions of `xdg-desktop-portal`, it asks for your password
+to copy one file to `/usr/share`.
 
-With the Arch package, you can still make Hive Manager the default folder opener:
+With the Arch package, you can make Hive Manager the default file manager with:
 
 ```
 xdg-mime default com.github.iShowSomeone.HiveManager.desktop inode/directory
 ```
+
+For scripts and unattended installs, see `sh install.sh --help`.
 
 ## Using it
 
