@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Hive Manager runtime leftovers (never commit user data)
+*.corrupt-*
+*.tmp
+config.json.bak
+
+# Flatpak build output
+.flatpak-builder/
+build-dir/
+repo/
+*.flatpak
+
+# editors / OS
+.idea/
+.vscode/
+*~
+.DS_Store
