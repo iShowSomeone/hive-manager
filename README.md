@@ -7,6 +7,15 @@ drawing code of [Hive Launcher](https://ishowsomeone.github.io/). It runs on any
 **Contents:** [Features](#features) · [Install](#install) · [Using it](#using-it) · [Cloud storage](#cloud-storage) ·
 [Customising](#customising) · [Command line](#command-line) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
+<img width="1375" height="788" alt="image" src="https://github.com/user-attachments/assets/a97459a0-3030-47b3-abcd-225856db960d" />
+<img width="1375" height="788" alt="image" src="https://github.com/user-attachments/assets/0c08c2ed-ec2b-4ce7-b9f2-f2407ad32421" />
+<img width="1375" height="788" alt="image" src="https://github.com/user-attachments/assets/10f6f025-47f8-448c-bc33-6417ee68fce4" />
+<img width="1375" height="788" alt="image" src="https://github.com/user-attachments/assets/08c831c4-ee6b-4cbf-9edd-6481547be06e" />
+<img width="1007" height="742" alt="image" src="https://github.com/user-attachments/assets/23cf6ed2-bbbf-4b91-a6fa-9170c16fe17c" />
+<img width="1390" height="784" alt="image" src="https://github.com/user-attachments/assets/7ceca4ca-a4af-486c-9304-adaded0dcfb4" />
+
+
+
 ## Features
 
 - List (default), grid, columns and honeycomb views; tabs and split view.
