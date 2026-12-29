@@ -293,6 +293,8 @@ class _Side:
 class MillerBrowser(ListBrowser):
     __gtype_name__ = 'HiveMillerBrowser'
 
+    fits_columns = False
+
     def __init__(self, options):
         super().__init__(options)
         self._sides = []

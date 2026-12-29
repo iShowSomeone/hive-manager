@@ -52,6 +52,39 @@ def _flags_for(exe):
     return []
 
 
+# Some launchers cannot be trusted to start where they are told. Ptyxis (GNOME's terminal) ignores --working-directory when none of its
+# windows is open, and opens in the folder of the LAST CLOSED terminal; xdg-terminal-exec may hand over to it. For these the new
+# terminal is given a command that changes into the folder itself, which no terminal setting or saved session can override.
+_SHELL_THERE = ['sh', '-c', 'cd -- "$1" && exec "${SHELL:-/bin/sh}"', 'sh']
+_RUN_THERE = ['sh', '-c', 'cd -- "$1" && shift && exec "$@"', 'sh']
+
+
+def _needs_cd(words):
+    """-> 'ptyxis', 'xdg' or '' for the terminal command `words` (already ending in a command of its own: '')."""
+    if any(w in ('--', '-x', '-e', '--execute') for w in words[1:]):
+        return ''
+    name = os.path.basename(words[0])
+    if name == 'x-terminal-emulator':                    # a link to the distribution's choice
+        name = os.path.basename(os.path.realpath(shutil.which(words[0]) or words[0]))
+    if name.startswith('ptyxis'):
+        return 'ptyxis'
+    return 'xdg' if name == 'xdg-terminal-exec' else ''
+
+
+def _start_in(words, directory, command=None):
+    """The argv that runs `words` (a terminal) in `directory`, with a shell or with `command`."""
+    kind = _needs_cd(words)
+    if not kind:
+        return words + ['-e'] + command if command else words
+    if kind == 'ptyxis':
+        words = [w for w in words if not w.startswith('--working-directory')]
+        if '--tab' not in words and '--new-window' not in words:
+            words = words + ['--new-window']
+        words = words + ['--']
+    inner = _RUN_THERE + [directory] + command if command else _SHELL_THERE + [directory]
+    return words + inner
+
+
 def system_default_terminal():
     """The terminal chosen in GNOME's 'default applications' (gsettings), or None."""
     try:
@@ -69,6 +102,7 @@ def terminal_candidates(directory, custom='', env=None, which=shutil.which, defa
     found = []
 
     def add(argv):
+        argv = _start_in(argv, directory) if argv else argv
         if argv and argv not in found:
             found.append(argv)
 
@@ -97,10 +131,17 @@ def terminal_candidates(directory, custom='', env=None, which=shutil.which, defa
     return found
 
 
-def terminal_command(directory, env=None, which=shutil.which):
-    """-> argv list for a terminal opened in `directory`, or None when no terminal emulator is installed."""
+def terminal_command(directory, env=None, which=shutil.which, command=None):
+    """-> argv list for a terminal opened in `directory` (running `command` when given), or None when there is no terminal."""
     found = terminal_candidates(directory, '', env, which, default_terminal=lambda: None)
-    return found[0] if found else None
+    if not found:
+        return None
+    if not command:
+        return found[0]
+    words = found[0]
+    if words[-len(_SHELL_THERE) - 1:-1] == _SHELL_THERE:          # swap the shell for the command
+        return words[:-len(_SHELL_THERE) - 1] + _RUN_THERE + [directory] + command
+    return words + ['-e'] + command
 
 
 def open_terminal(directory, custom='', on_error=None):

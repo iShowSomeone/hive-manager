@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.2 (2026-12-29)
+
+### Fixed
+- The window was cut off when a tiling desktop such as Hyprland gave it less than 900 pixels. It now fits narrow windows: toolbar
+  buttons, the places sidebar and the inspector fold away as needed and come back when there is room.
+- In split view file names were squeezed to a few letters. List columns are now hidden when a pane is narrow.
+- The inspector was pushed off the edge of the window in split view.
+- Grid and list view: dragging a file often drew a selection box instead. Now a drag that starts on a file's tile or row moves the
+  file, and one that starts on a gap or empty space selects, as in Windows.
+- Files now highlight while the selection box is being drawn, and the list scrolls when the box reaches its edge.
+- Cloud files without a file ending (common on Google Drive) showed no type. The provider is now asked for it.
+- A slow or very large folder now opens at once with "Loading…" instead of leaving the window on the old folder.
+- A folder could open scrolled to its middle.
+- "Open in Terminal" could open the folder of an earlier terminal (Ptyxis ignores the requested folder when it has no window open).
+- Cloud files could show as "Empty document" or "File" instead of their real type.
+
 ## 1.0.1 (2026-12-27)
 
 First public release.

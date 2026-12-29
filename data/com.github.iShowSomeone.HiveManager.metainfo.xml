@@ -15,6 +15,7 @@
   <categories><category>System</category><category>FileTools</category></categories>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.2" date="2026-12-29"><description><p>Fixes for narrow and tiled windows, split view, dragging and selecting, cloud file types, slow folders and opening a terminal.</p></description></release>
     <release version="1.0.1" date="2026-12-27"><description><p>First public release: list, grid, columns and honeycomb views, tabs and split view, deep search, trash with undo, themes, and optional cloud accounts.</p></description></release>
   </releases>
 </component>

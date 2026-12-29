@@ -24,6 +24,8 @@ KEYS = {Gdk.KEY_Left: 'left', Gdk.KEY_KP_Left: 'left', Gdk.KEY_Right: 'right', G
 class GridBrowser(ListBrowser):
     __gtype_name__ = 'HiveGridBrowser'
 
+    fits_columns = False
+
     def __init__(self, options):
         super().__init__(options)
         self.renderer_name = 'grid'

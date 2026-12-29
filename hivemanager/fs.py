@@ -30,20 +30,26 @@ def _is_cancelled(error):
 
 
 _GENERIC_TYPES = ('', 'application/octet-stream')
+# what a listing says about a file it sees as 0 bytes long. Cloud mounts report that for files whose size they do not know yet
+# (online documents, for one), so report.pdf showed as "Empty document"
+_EMPTY_TYPE = 'application/x-zerosize'
 
 
 def type_from_name(name):
     """The content type a file NAME implies ('application/pdf' for report.pdf), or '' when the name says nothing. No file access."""
     guessed, uncertain = Gio.content_type_guess(name, None)
-    return '' if uncertain or not guessed or guessed in _GENERIC_TYPES else guessed
+    # GIO calls a guess "uncertain" when two types share an extension (.doc, .py, .ogg): it is still the best answer for a name
+    if not guessed or guessed in _GENERIC_TYPES or guessed == _EMPTY_TYPE or (uncertain and not os.path.splitext(name)[1]):
+        return ''
+    return guessed
 
 
 def listed_type(name, given, file_type=None):
-    """The content type for a listed file. A folder listing can come back without one (a cloud mount that did not answer in time, an
-    old copy in the permanent listing cache): the NAME still tells what a file is, and without it a PDF shows as "File" and
-    nothing opens it."""
+    """The content type for a listed file. A folder listing can come back without a useful one (a cloud mount that did not answer in
+    time or reports 0 bytes, an old copy in the permanent listing cache): the NAME still tells what a file is, and without it a PDF
+    shows as "File" and nothing opens it."""
     given = given or ''
-    if given in _GENERIC_TYPES and file_type != Gio.FileType.DIRECTORY:
+    if (given in _GENERIC_TYPES or given == _EMPTY_TYPE) and file_type != Gio.FileType.DIRECTORY:
         return type_from_name(name) or given
     return given
 

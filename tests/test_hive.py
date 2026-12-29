@@ -4408,14 +4408,14 @@ class V317Round3(unittest.TestCase):
         which = lambda exe: '/usr/bin/' + exe                                                    # noqa: E731  (everything installed)
         found = openwith.terminal_candidates('/work/dir', env={'XDG_CURRENT_DESKTOP': 'GNOME'}, which=which, default_terminal=lambda: None)
         self.assertEqual(found[0][0], 'ptyxis')                                                   # the desktop's own terminal first
-        self.assertIn('--working-directory=/work/dir', found[0])
+        self.assertEqual(found[0][-1], '/work/dir')                                             # Ptyxis: told by a command, not a flag
         names = [argv[0] for argv in found]
         self.assertLess(names.index('kitty'), names.index('xdg-terminal-exec'))                    # generic launchers only inherit the cwd: last
         self.assertLess(names.index('xterm'), names.index('xdg-terminal-exec'))
         kde = openwith.terminal_candidates('/w', env={'XDG_CURRENT_DESKTOP': 'KDE'}, which=which, default_terminal=lambda: None)
         self.assertEqual(kde[0], ['konsole', '--workdir', '/w'])
         only_generic = openwith.terminal_candidates('/w', env={}, which=lambda e: '/x' if e == 'xdg-terminal-exec' else None, default_terminal=lambda: None)
-        self.assertEqual(only_generic, [['xdg-terminal-exec']])                                    # still used when nothing else exists
+        self.assertEqual([(a[0], a[-1]) for a in only_generic], [('xdg-terminal-exec', '/w')])       # still used when nothing else exists
 
     def test_main_menu_is_slim_by_default_and_old_settings_migrate_once(self):
         import json
@@ -9022,6 +9022,95 @@ class TerminalCloudCommands(FakeRclone, unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         self.assertEqual(cli.cloud_action('connect', account['id'], out, err, manager=mgr, timeout=30), 1)
         self.assertIn('Broken', err.getvalue())
+
+
+class DragOrSelectAndCloudTypes(unittest.TestCase):
+    def test_the_selection_box_takes_exactly_the_items_it_touches(self):
+        from hivemanager.boxselect import box_hits
+        grid = dict(count=10, columns=4, origin=(0, 0), pitch=(100, 120), size=(96, 116))
+        self.assertEqual(box_hits((97, 0, 99, 500), **grid), [])                    # a thin box inside the gap
+        self.assertEqual(box_hits((90, 110, 110, 130), **grid), [0, 1, 4, 5])
+        self.assertEqual(box_hits((0, 0, 1000, 1000), **grid), list(range(10)))
+        self.assertEqual(box_hits((0, 3000, 50, 3010), count=1000, columns=1, origin=(0, 0), pitch=(500, 34), size=(500, 32)), [88])
+
+    def test_an_empty_looking_cloud_file_gets_its_type_from_its_name(self):
+        from unittest import mock
+        from hivemanager import fs
+        guesses = {'a.pdf': ('application/pdf', False), 'b.doc': ('application/msword', True), 'notes': ('application/octet-stream', True)}
+        with mock.patch.object(fs.Gio, 'content_type_guess', lambda name, data: guesses[name]):
+            self.assertEqual(fs.listed_type('a.pdf', 'application/x-zerosize'), 'application/pdf')
+            self.assertEqual(fs.listed_type('b.doc', ''), 'application/msword')
+            self.assertEqual(fs.listed_type('notes', 'application/x-zerosize'), 'application/x-zerosize')
+
+
+class TerminalOpensInTheFolder(unittest.TestCase):
+    def test_ptyxis_changes_folder_itself_even_if_it_starts_elsewhere(self):
+        import subprocess, tempfile
+        from hivemanager import openwith
+        which = lambda exe: '/usr/bin/' + exe if exe == 'ptyxis' else None
+        with tempfile.TemporaryDirectory() as root:
+            stale, wanted = os.path.join(root, 'mission-cam'), os.path.join(root, "my 'odd' $dir")
+            os.mkdir(stale)
+            os.mkdir(wanted)
+            argv = openwith.terminal_command(wanted, {}, which)
+            self.assertEqual(argv[:3], ['ptyxis', '--new-window', '--'])
+            done = subprocess.run(argv[3:], cwd=stale, env={'SHELL': '/bin/pwd', 'PATH': os.environ['PATH']}, capture_output=True, text=True)
+            self.assertEqual(done.stdout.strip(), os.path.realpath(wanted))
+            argv = openwith.terminal_command(wanted, {}, which, command=['pwd'])
+            done = subprocess.run(argv[3:], cwd=stale, capture_output=True, text=True)
+            self.assertEqual(done.stdout.strip(), os.path.realpath(wanted))
+
+    def test_other_terminals_keep_their_own_flag(self):
+        from hivemanager import openwith
+        which = lambda exe: '/usr/bin/' + exe if exe == 'kitty' else None
+        self.assertEqual(openwith.terminal_command('/d', {}, which), ['kitty', '--directory', '/d'])
+        self.assertEqual(openwith.terminal_command('/d', {}, which, command=['ls']), ['kitty', '--directory', '/d', '-e', 'ls'])
+
+
+class CloudTypesFromTheProvider(unittest.TestCase):
+    def test_a_nameless_type_is_asked_once_and_remembered(self):
+        import json, types
+        from unittest import mock
+        from hivemanager.cloud import cloudtypes
+        account = {'engine': 'rclone', 'remote': 'g', 'root': 'base', 'mount': '/m'}
+        manager = types.SimpleNamespace(account_for_path=lambda p: account, env=types.SimpleNamespace(rclone='rclone'),
+                                        config_file=lambda: '/conf')
+        asked = []
+        def run(argv, **_kw):
+            asked.append(argv)
+            return types.SimpleNamespace(returncode=0, stdout=json.dumps([{'Name': 'Physics [EV]', 'MimeType': 'application/pdf'}]))
+        with mock.patch.object(cloudtypes.manager_mod, 'manager', manager), mock.patch.dict(cloudtypes._known, clear=True):
+            entry = types.SimpleNamespace(path='/m/a/Physics [EV]', name='Physics [EV]', is_dir=False, content_type='', kind='file')
+            self.assertTrue(cloudtypes.apply([entry]))
+            self.assertTrue(cloudtypes.fetch('/m/a', [entry.path], run=run))
+            self.assertIn('g:base/a', asked[0])
+            self.assertFalse(cloudtypes.apply([entry]))
+            self.assertEqual(entry.content_type, 'application/pdf')
+
+
+class NarrowWindows(unittest.TestCase):
+    def test_columns_give_way_to_the_name_and_the_sorted_one_stays_longest(self):
+        from hivemanager.responsive import fit_columns
+        wanted = [('size', 92), ('date', 150), ('type', 160)]
+        self.assertEqual(fit_columns(1000, wanted, 'name'), {'size', 'date', 'type'})
+        self.assertEqual(fit_columns(440, wanted, 'date'), {'date'})
+        self.assertEqual(fit_columns(440, wanted, 'name'), {'size'})
+        self.assertEqual(fit_columns(250, wanted, 'name'), set())
+
+    def test_inspector_buttons_wrap_into_lines_that_fit(self):
+        from hivemanager.responsive import wrap_lines
+        sizes = [(100, 30), (90, 30), (80, 30)]
+        self.assertEqual(wrap_lines(sizes, 300, 6), [[0, 1, 2]])
+        self.assertEqual(wrap_lines(sizes, 200, 6), [[0, 1], [2]])
+        self.assertEqual(wrap_lines(sizes, 50, 6), [[0], [1], [2]])
+
+    def test_sidebars_only_take_width_that_is_free(self):
+        from hivemanager.responsive import plan_sides
+        self.assertEqual(plan_sides(1600, 1, 210, 350), (True, 350))
+        self.assertEqual(plan_sides(612, 1, 210, 350), (True, 0))
+        self.assertEqual(plan_sides(500, 1, 210, 350), (False, 0))
+        places, inspector = plan_sides(1372, 2, 210, 350)
+        self.assertTrue(places and 280 <= inspector < 350)
 
 
 if __name__ == '__main__':

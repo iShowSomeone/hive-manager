@@ -27,6 +27,7 @@ gi.require_version('Gdk', '4.0')
 gi.require_version('Pango', '1.0')
 from gi.repository import Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
+from . import responsive
 from . import fs  # noqa: E402
 from . import foldertools, gitinfo, openwith, workers  # noqa: E402
 from .cloud import policy as cloud_policy  # noqa: E402
@@ -68,18 +69,56 @@ def make_card(title=None):
     return box
 
 
-class WrapRow(Gtk.FlowBox):
+class WrapLayout(Gtk.LayoutManager):
+    """Children side by side, wrapping onto new lines. (Gtk.FlowBox measured fewer lines than it drew here, so rows overlapped.)"""
+
+    def __init__(self, spacing, row_spacing=3):
+        super().__init__()
+        self.spacing, self.row_spacing = spacing, row_spacing
+
+    def _children(self, widget):
+        children, sizes = [], []
+        child = widget.get_first_child()
+        while child is not None:
+            if child.should_layout():
+                width = child.measure(Gtk.Orientation.HORIZONTAL, -1)[1]
+                children.append(child)
+                sizes.append((width, child.measure(Gtk.Orientation.VERTICAL, width)[1]))
+            child = child.get_next_sibling()
+        return children, sizes
+
+    def do_get_request_mode(self, widget):
+        return Gtk.SizeRequestMode.HEIGHT_FOR_WIDTH
+
+    def do_measure(self, widget, orientation, for_size):
+        _children, sizes = self._children(widget)
+        widest = max((w for w, _h in sizes), default=0)
+        whole = sum(w for w, _h in sizes) + self.spacing * max(0, len(sizes) - 1)
+        if orientation == Gtk.Orientation.HORIZONTAL:
+            return widest, whole, -1, -1
+        lines = responsive.wrap_lines(sizes, whole if for_size < 0 else for_size, self.spacing)
+        height = sum(max(sizes[i][1] for i in line) for line in lines) + self.row_spacing * max(0, len(lines) - 1)
+        return height, height, -1, -1
+
+    def do_allocate(self, widget, width, height, baseline):
+        children, sizes = self._children(widget)
+        y = 0
+        for line in responsive.wrap_lines(sizes, width, self.spacing):
+            x, tall = 0, max(sizes[i][1] for i in line)
+            for i in line:
+                area = Gdk.Rectangle()
+                area.x, area.y, area.width, area.height = x, y, min(sizes[i][0], width), tall
+                children[i].size_allocate(area, -1)
+                x += sizes[i][0] + self.spacing
+            y += tall + self.row_spacing
+
+
+class WrapRow(Gtk.Box):
     """A row of small widgets that wraps onto more lines when the inspector is narrow (instead of being cut off)."""
 
     def __init__(self, spacing=6):
         super().__init__()
-        self.set_selection_mode(Gtk.SelectionMode.NONE)
-        self.set_homogeneous(False)
-        self.set_max_children_per_line(40)
-        self.set_column_spacing(spacing)
-        self.set_row_spacing(3)
-        self.set_halign(Gtk.Align.START)
-        self.set_focusable(False)
+        self.set_layout_manager(WrapLayout(spacing))
         self.add_css_class('hive-wrap')
 
 

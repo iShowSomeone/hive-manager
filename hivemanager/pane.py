@@ -41,6 +41,8 @@ from .searchbar import SearchBar  # noqa: E402
 from .sorting import filter_kind, sort_entries  # noqa: E402
 
 
+LOADING_DELAY_MS = 180          # a folder that lists faster than this is shown directly, without a flash of "Loading"
+
 class Pane(Gtk.Box):
     def __init__(self, host, location=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
@@ -257,6 +259,7 @@ class Pane(Gtk.Box):
             self._show_virtual(location, push)
             return
         path = os.path.normpath(location) or '/'
+        self._nav_serial = serial = self.__dict__.get('_nav_serial', 0) + 1
         self._nav_began = time.perf_counter()          # what the user feels: time until the first tile, until the thumbnails arrive
         self._nav_tile_noted = False
         cached = self._cached_listing(path)
@@ -274,10 +277,36 @@ class Pane(Gtk.Box):
             self._lister.list(path, lambda entries: (self._busy(busy_key, None), self._on_cloud_listed(path, entries, None, True, False)),
                               lambda message: (self._busy(busy_key, None), self.host.flash_error(message)))
             return
-        self._lister.list(
-            path,
-            lambda entries: (self._busy(busy_key, None), self._on_cloud_listed(path, entries, select_paths, False, push)),
-            lambda message: (self._busy(busy_key, None), self._on_list_error(path, message, False)))
+        # A slow folder (a cloud one, or a very large one): after a moment switch to it and say "Loading", so the window never looks
+        # stuck on the old folder. The files fill in when they arrive.
+        previous = self.location
+        state = {'done': False, 'shown': False}
+
+        def show_loading():
+            if not state['done'] and self._nav_serial == serial:
+                state['shown'] = True
+                self._loading = True
+                try:
+                    self._on_listed(path, [], None, False, push)
+                finally:
+                    self._loading = False
+            return GLib.SOURCE_REMOVE
+
+        def arrived(entries):
+            state['done'] = True
+            self._busy(busy_key, None)
+            shown = state['shown'] and self.location == path
+            self._on_cloud_listed(path, entries, select_paths, shown, push and not state['shown'])
+
+        def failed(message):
+            state['done'] = True
+            self._busy(busy_key, None)
+            if state['shown'] and self.location == path and previous:
+                self.navigate(previous, push=False)
+            self._on_list_error(path, message, False)
+
+        self._lister.list(path, arrived, failed)
+        GLib.timeout_add(LOADING_DELAY_MS, show_loading)
 
     def reload(self):
         """Reload asked for by the person (F5 / the button). In a cloud folder this first drops the engine's cached listing, so what
@@ -334,10 +363,21 @@ class Pane(Gtk.Box):
             return None
         if entries is not None:
             perf.count('cloud_listing_cache_hit')
+            from .cloud import cloudtypes
+            cloudtypes.learn(entries)
         return entries
 
     def _on_cloud_listed(self, path, entries, select_paths, keep_view, push):
         """The lister's real result. For a connected cloud folder: remember it, and skip the redraw when it equals what is shown."""
+        untyped = []
+        try:
+            from .cloud import cloudtypes
+            if self._cloud_name(path) and cloudtypes.apply(entries):
+                untyped = [e.path for e in entries if not e.is_dir and e.content_type in cloudtypes._UNKNOWN]
+        except Exception as exc:
+            log_warn(f'cloud types: {exc!r}')
+        if untyped:
+            self._ask_cloud_types(path, untyped)
         try:
             from .cloud import listings
             same = keep_view and listings.same_as_cached(path, entries)
@@ -349,6 +389,23 @@ class Pane(Gtk.Box):
             self._run_after_refresh()
             return
         self._on_listed(path, entries, select_paths, keep_view, push)
+
+    def _ask_cloud_types(self, path, untyped):
+        """Files whose name says nothing: ask the provider on a worker thread, then redraw with the right types and icons."""
+        from .cloud import cloudtypes, listings
+
+        def show():
+            if self.location == path and self.kind == 'dir':
+                cloudtypes.apply(self._raw)
+                self._apply_entries(True)
+                workers.submit(listings.store, path, list(self._raw))
+            return GLib.SOURCE_REMOVE
+
+        def ask():
+            if cloudtypes.fetch(path, untyped):
+                GLib.idle_add(show)
+
+        workers.submit(ask)
 
     def refresh_if(self, location):
         if self.location == location:
@@ -502,6 +559,8 @@ class Pane(Gtk.Box):
         can_up = self._deep_active or self.kind in ('trash', 'dir', 'recent')
         self.canvas.extra_message = ('The Trash is empty' if (self.kind == 'trash' and not self._raw)
                                     else 'No recent files yet' if (self.kind == 'recent' and not self._raw) else self._deep_note)
+        if self.__dict__.get('_loading'):
+            self.canvas.extra_message = 'Loading…'
         self.canvas.context = (self.location, 'search' if self._deep_active else self.kind)       # the Columns view needs to know where it is
         with perf.span('view_set_entries', n=len(entries), view=self.view_mode):
             self.canvas.set_entries(entries, title, can_up, keep_view, select_paths, keep_query=self._deep)
@@ -1061,10 +1120,9 @@ class Pane(Gtk.Box):
         try:
             argv = useractions.build_argv(action, paths, cwd or fs.home_dir())
             if action.get('terminal'):
-                terminal = openwith.terminal_command(cwd or fs.home_dir())
-                if terminal is None:
+                argv = openwith.terminal_command(cwd or fs.home_dir(), command=argv)
+                if argv is None:
                     raise ValueError('no terminal emulator found')
-                argv = terminal + ['-e'] + argv
             from gi.repository import Gio
             launcher = Gio.SubprocessLauncher.new(Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE)
             launcher.set_cwd(cwd or fs.home_dir())

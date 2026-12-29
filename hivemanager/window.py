@@ -34,6 +34,7 @@ from .presets import apply_preset  # noqa: E402
 from .sidebar import Inspector  # noqa: E402
 from .tags import TagStore  # noqa: E402
 from .thumbs import ThumbLoader  # noqa: E402
+from . import responsive
 
 FLASH_MS = 3200
 
@@ -120,7 +121,11 @@ class HiveWindow(Gtk.ApplicationWindow):
         self.set_title('Hive Manager')
         width, height = settings.window or (1180, 740)
         self.set_default_size(width, height)
-        self.set_size_request(900, 620)
+        self.set_size_request(*responsive.WINDOW_MIN)
+        self._layout_key = None              # (width, panes) the sides were last arranged for
+        self._inspector_limit = None         # inspector width forced by a narrow window
+        self._reflow_source = 0
+        self.connect('realize', lambda w: w.get_surface().connect('layout', lambda _s, width, _h: w._queue_reflow(width)))
         self.add_css_class('hive-window')
 
         self.thumbs = ThumbLoader(self._thumb_ready)
@@ -143,7 +148,12 @@ class HiveWindow(Gtk.ApplicationWindow):
         top = Gtk.HeaderBar()
         top.add_css_class('hive-topbar')
         install_window_controls(self, top)        # compact window buttons of our own, placed by the user's button layout
-        self.set_titlebar(top)
+        self.topbar = top
+        clip = Gtk.ScrolledWindow()          # lets the window get narrower than the full toolbar, which then drops items to fit
+        clip.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+        clip.set_propagate_natural_height(True)
+        clip.set_child(top)
+        self.set_titlebar(clip)
         self.places_button = self._icon_button('sidebar-show-symbolic', 'Places sidebar (Ctrl+B)', self.toggle_places, 'hive-tool')
         top.pack_start(self.places_button)
         group = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
@@ -199,7 +209,12 @@ class HiveWindow(Gtk.ApplicationWindow):
         self.tab_strip = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=2)
         self.tab_strip.add_css_class('hive-tabs')
         self.tab_strip.set_hexpand(True)
-        self.tabbar.append(self.tab_strip)
+        tabs_scroll = Gtk.ScrolledWindow()                   # many tabs scroll; they do not widen the window
+        tabs_scroll.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+        tabs_scroll.set_propagate_natural_height(True)
+        tabs_scroll.set_hexpand(True)
+        tabs_scroll.set_child(self.tab_strip)
+        self.tabbar.append(tabs_scroll)
         self.tabbar.set_visible(False)
         root.append(self.tabbar)
 
@@ -338,7 +353,58 @@ class HiveWindow(Gtk.ApplicationWindow):
         return button
 
     def sidebar_target_width(self):
-        return FIXED_SIDEBAR if self.options.get('sidebar_fixed', True) else int(self.options['sidebar_width'])
+        width = FIXED_SIDEBAR if self.options.get('sidebar_fixed', True) else int(self.options['sidebar_width'])
+        return min(width, self._inspector_limit or width)
+
+    # ------------------------------------------------------------------ narrow windows
+    def _queue_reflow(self, width=None):
+        width = width or self.get_width()
+        if width > 0:
+            self._reflow_width = width
+            if not self._reflow_source:
+                self._reflow_source = GLib.idle_add(self._reflow)
+
+    def _fit_toolbar(self, width):
+        """Hide the least needed toolbar items until the bar fits (each has a shortcut or a menu entry)."""
+        self._apply_toolbar()
+        extra = (self.reload_button, self.forward_button, self.up_button)
+        for widget in extra + (self.search_box,):
+            widget.set_visible(True)
+        top = self.topbar
+        for widget in (self.reload_button, self.view_menu.button, self.info_button, self.forward_button, self.up_button,
+                       self.split_button, self.view_switch, self.search_box):
+            need = top.measure(Gtk.Orientation.HORIZONTAL, -1)
+            if not need or need[0] <= width:
+                break
+            widget.set_visible(False)
+
+    def _reflow(self):
+        """Arrange for the current width. Nothing here is saved: a wider window gets everything back."""
+        self._reflow_source = 0
+        width = self._reflow_width
+        self._fit_toolbar(width)
+        panes = len(self._current.panes) if self._current else 1
+        if (width, panes) == self._layout_key:
+            return GLib.SOURCE_REMOVE                        # keep what the user opened or closed by hand
+        self._layout_key = (width, panes)
+        wanted = FIXED_SIDEBAR if self.options.get('sidebar_fixed', True) else int(self.options['sidebar_width'])
+        natural = self.places.measure(Gtk.Orientation.HORIZONTAL, -1)
+        places_width = natural[1] if natural else 210
+        places, inspector = responsive.plan_sides(width, panes, places_width, wanted)
+        self.set_places_visible(places and self.options.get('places_open', True))
+        if not self.options.get('places_open', True):
+            inspector = responsive.plan_sides(width, panes, 0, wanted)[1]
+        self._inspector_limit = inspector if 0 < inspector < wanted else None
+        if self.chooser is None and self.options.get('sidebar_open', True):
+            show = inspector > 0
+            if show != self.inspector.get_visible():
+                self.inspector.set_visible(show)
+                if show:
+                    self.inspector.set_opacity(1.0)
+                    self.inspector.update(self.active, now=True)
+            if show:
+                GLib.idle_add(self._place_sidebar)
+        return GLib.SOURCE_REMOVE
 
     def _place_sidebar(self):
         width = self.body.get_width() or (self.get_width() - (self.places.get_width() if self.places_visible() else 0))
@@ -437,6 +503,7 @@ class HiveWindow(Gtk.ApplicationWindow):
         self._sync_tab_strip()
         self._sync_panes()
         self._pane_view_changed()
+        self._queue_reflow()
 
     def close_tab(self, tab, animate=False):
         if tab not in self.tabs:
@@ -473,6 +540,7 @@ class HiveWindow(Gtk.ApplicationWindow):
         else:
             tab.split()
         self._sync_panes()
+        self._queue_reflow()
         self.flash('Split view on: F6 switches pane, F7 copies and F8 moves to the other pane' if len(tab.panes) == 2 else 'Split view off')
 
     def switch_pane(self):
@@ -497,7 +565,7 @@ class HiveWindow(Gtk.ApplicationWindow):
             return
         width, position = self.body.get_width(), self.body.get_position()
         if self.options.get('sidebar_fixed', True):             # fixed width: the divider springs back (resize, drag, anything)
-            if width > 400 and abs((width - position) - FIXED_SIDEBAR) > 1 and not getattr(self, '_replace_pending', False):
+            if width > 400 and abs((width - position) - self.sidebar_target_width()) > 1 and not getattr(self, '_replace_pending', False):
                 self._replace_pending = True
                 GLib.idle_add(self._replace_sidebar)
             return
@@ -1027,6 +1095,8 @@ class HiveWindow(Gtk.ApplicationWindow):
             self._sync_tab_strip()
         elif key == 'toolbar_hidden':
             self._apply_toolbar()
+            self._layout_key = None
+            self._queue_reflow()
         elif key.startswith('col_') or key in ('size_units', 'date_style'):
             for pane in self.all_panes():
                 pane.canvas.reset_caches()
@@ -1079,7 +1149,7 @@ class HiveWindow(Gtk.ApplicationWindow):
         if width > 0 and height > 0:
             self.settings.window = [max(400, width), max(300, height)]
             body_width = self.body.get_width() or width
-            if self.inspector.get_visible() and self.body.get_position() > 0 and not self.options.get('sidebar_fixed', True):
+            if self.inspector.get_visible() and self.body.get_position() > 0 and not self.options.get('sidebar_fixed', True) and not self._inspector_limit:
                 self.options['sidebar_width'] = int(max(MIN_SIDEBAR, min(900, body_width - self.body.get_position())))
         windows = getattr(self.app, 'windows', None)
         if windows and windows[0] is self and not admin_tools.is_root():
@@ -1235,6 +1305,9 @@ class HiveWindow(Gtk.ApplicationWindow):
                 ('New Window', lambda: self.open_window(pane.current_dir() or fs.home_dir()), ''), (split, self.toggle_split, ''),
                 ('Hide Inspector' if self.inspector.get_visible() else 'Show Inspector', self.toggle_sidebar, ''),
                 ('Hide Places Sidebar' if self.places_visible() else 'Show Places Sidebar', self.toggle_places, ''),
+                *([] if self.view_switch.get_visible() else
+                  [(f'{label} View', lambda m=mode: self.set_view_mode(m), '') for mode, label in
+                   (('list', 'List'), ('grid', 'Grid'), ('columns', 'Columns'), ('hive', 'Honeycomb'))]),
                 ('', None, 'sep'),
                 ('New Folder', (lambda: pane.new_item(True)) if can_here else None, ''),
                 ('New File', (lambda: pane.new_item(False)) if can_here else None, ''),

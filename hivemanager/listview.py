@@ -20,7 +20,7 @@ gi.require_version('Pango', '1.0')
 from gi.repository import Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 from .cloud import mountinfo  # noqa: E402
-from . import animations as A, fallbackicons, fs, lens, resources, runtime, viewlogic, workers  # noqa: E402
+from . import animations as A, fallbackicons, fs, lens, resources, responsive, runtime, viewlogic, workers  # noqa: E402
 from .slide import SLIDE_WINDOW, SlideBox  # noqa: E402
 from . import thumbs as thumbs_mod  # noqa: E402
 from .foldertools import format_size  # noqa: E402
@@ -209,6 +209,9 @@ def tag_markup(tags):
 
 
 # ============================================================================ the widget
+from .boxselect import BoxSelect  # noqa: E402
+
+
 class EntryItem(GObject.Object):
     __gtype_name__ = 'HiveEntryItem'
 
@@ -237,8 +240,9 @@ def _origin(widget, ancestor, x=0.0, y=0.0):
     return x, y
 
 
-class ListBrowser(Gtk.Box):
+class ListBrowser(BoxSelect, Gtk.Box):
     __gtype_name__ = 'HiveListBrowser'
+    fits_columns = True                  # hide columns when the pane is too narrow (grid and columns views have none)
 
     def __init__(self, options):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
@@ -309,8 +313,6 @@ class ListBrowser(Gtk.Box):
         factory.connect('unbind', self._unbind)
         factory.connect('teardown', self._teardown)
         self.view = self._make_view(factory)
-        if hasattr(self.view, 'set_enable_rubberband'):
-            self.view.set_enable_rubberband(True)      # drag on empty space / rows to select several
         self.view.set_single_click_activate(self._single_click)
         self.view.connect('activate', self._on_row_activate)
         self.scroller = Gtk.ScrolledWindow()
@@ -318,12 +320,17 @@ class ListBrowser(Gtk.Box):
         self.scroller.set_hexpand(True)
         self.scroller.set_vexpand(True)
         self.scroller.set_child(self.view)
+        self._fit = None                                         # None = every chosen column fits
+        self._fit_source = 0
+        adjustment = self.scroller.get_hadjustment() if self.fits_columns else None
+        if adjustment is not None:
+            adjustment.connect('changed', self._queue_fit)
 
         self.message = Gtk.Label(label='')
         self.message.add_css_class('hive-empty')
         self.pages = Gtk.Stack()
         self.pages.set_vexpand(True)
-        self.pages.add_named(self.scroller, 'list')
+        self.pages.add_named(self._build_box(), 'list')
         self.pages.add_named(self.message, 'msg')
         self.append(self.pages)
         self._build_controllers()
@@ -338,6 +345,37 @@ class ListBrowser(Gtk.Box):
     # ------------------------------------------------------------------ header (column buttons)
     def _col_width(self, key):
         return clamp_col_width(self.options.get('col_w_' + key, COL_DEFAULTS[key]))
+
+    # ---- narrow panes: drop columns instead of squeezing the names
+    def _queue_fit(self, *_args):
+        if not self._fit_source:
+            self._fit_source = GLib.idle_add(self._refit)
+
+    def _refit(self):
+        self._fit_source = 0
+        adjustment = self.scroller.get_hadjustment()
+        width = adjustment.get_page_size() if adjustment is not None else 0
+        if not isinstance(width, (int, float)) or width <= 0:
+            return GLib.SOURCE_REMOVE
+        wanted = [(key, self._col_width(key)) for key, option in self.COLUMN_OPTIONS if self._column_chosen(option)]
+        sort = self.sort_provider()[0] if self.sort_provider else self.options.get('sort_key', 'name')
+        fit = responsive.fit_columns(width, wanted, sort)
+        if len(fit) == len(wanted):
+            fit = None
+        if fit != self._fit:
+            self._fit = fit
+            self.refresh_headers()
+            for row, item in list(self._bound.items()):
+                self._fill(row, item)
+        return GLib.SOURCE_REMOVE
+
+    COLUMN_OPTIONS = (('size', 'col_size'), ('date', 'col_modified'), ('type', 'col_type'), ('perm', 'col_permissions'), ('owner', 'col_owner'))
+
+    def _column_chosen(self, option):
+        return bool(self.options.get(option, option not in ('col_permissions', 'col_owner')))
+
+    def _column_on(self, key):
+        return self._column_chosen(dict(self.COLUMN_OPTIONS)[key]) and (self._fit is None or key in self._fit)
 
     def _build_header(self):
         head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
@@ -390,7 +428,11 @@ class ListBrowser(Gtk.Box):
         drag.connect('drag-end', self._grip_end)
         head.add_controller(drag)
         self._grip_drag = None
-        self.append(head)
+        clip = Gtk.ScrolledWindow()                              # the header must never make the pane wider than its space
+        clip.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+        clip.set_propagate_natural_height(True)
+        clip.set_child(head)
+        self.append(clip)
         self.header = head
 
     def _grip_at(self, x):
@@ -450,8 +492,10 @@ class ListBrowser(Gtk.Box):
             if isinstance(label, Gtk.Label):
                 label.set_xalign(1.0 if name == 'size' else 0.0)
         self._heads['name'][0].set_margin_start(self._icon_px() + 4)
-        for name, option in (('size', 'col_size'), ('date', 'col_modified'), ('type', 'col_type'), ('perm', 'col_permissions'), ('owner', 'col_owner')):
-            self._head_wrap[name].set_visible(bool(self.options.get(option, option not in ('col_permissions', 'col_owner'))))
+        for name, _option in self.COLUMN_OPTIONS:
+            self._head_wrap[name].set_visible(self._column_on(name))
+        if self.fits_columns and hasattr(self, 'scroller'):
+            self._queue_fit()                                    # the chosen columns or the sort order may have changed
 
     def _icon_px(self):
         from .viewlogic import list_icon_px
@@ -598,15 +642,15 @@ class ListBrowser(Gtk.Box):
         markup = tag_markup(item.tags)
         dots.set_markup(markup)
         dots.set_visible(bool(markup))
-        size.set_visible(bool(self.options.get('col_size', True)))
-        modified.set_visible(bool(self.options.get('col_modified', True)))
-        kind.set_visible(bool(self.options.get('col_type', True)))
+        size.set_visible(self._column_on('size'))
+        modified.set_visible(self._column_on('date'))
+        kind.set_visible(self._column_on('type'))
         size.set_text(self._size_cell(entry))
         modified.set_text(modified_text(entry.mtime) if not entry.special else '')
         kind.set_text(type_label(entry))
         show_perm, show_owner = bool(self.options.get('col_permissions')), bool(self.options.get('col_owner'))
-        perm.set_visible(show_perm)
-        owner.set_visible(show_owner)
+        perm.set_visible(self._column_on('perm'))
+        owner.set_visible(self._column_on('owner'))
         if (show_perm or show_owner) and entry.path and not entry.special:
             mode, who = perm_owner_text(entry.path)
             perm.set_text(mode)
@@ -717,16 +761,17 @@ class ListBrowser(Gtk.Box):
         left.connect('pressed', self._on_left_press)
         self.view.add_controller(left)
 
-        motion = Gtk.EventControllerMotion.new()
-        motion.connect('motion', self._on_motion)
-        motion.connect('leave', self._on_leave)
-        self.view.add_controller(motion)
-
         source = Gtk.DragSource.new()
         source.set_actions(Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
         source.connect('prepare', self._on_drag_prepare)
         source.connect('drag-end', self._on_dnd_end)
+        source.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)   # before the item widgets' own click handling
         self.view.add_controller(source)
+
+        motion = Gtk.EventControllerMotion.new()
+        motion.connect('motion', self._on_motion)
+        motion.connect('leave', self._on_leave)
+        self.view.add_controller(motion)
 
         try:
             target = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY | Gdk.DragAction.MOVE)
@@ -782,29 +827,10 @@ class ListBrowser(Gtk.Box):
             self.on_activate(entry)
 
     # ---- drag and drop (same behaviour as the honeycomb)
-    DRAG_SLACK = 10          # px around the visible tile in which a press still grabs the file
-
     def _drag_entry_at(self, x, y):
-        """The entry a press at (x, y) may start a FILE drag on. A grid cell is much wider than the icon and name drawn in it (the grid
-        stretches cells to fill the row), and the empty part of a cell used to grab the file as well, so there was no way to start a
-        rubber band next to an icon, and a press near an icon's edge could go either way. Now: the visible tile (plus DRAG_SLACK), or
-        anywhere in the cell of an item that is already selected (dragging a selection stays easy). Elsewhere GTK's rubber band starts."""
-        entry = self._entry_at(x, y)
-        if entry is None or entry in self.selected_entries():
-            return entry
-        row = self._row_of(entry)
-        if row is None:
-            return entry
-        try:
-            found, bounds = row.compute_bounds(self.view)
-        except Exception:
-            return entry
-        if not found:
-            return entry
-        slack = self.DRAG_SLACK
-        inside = (bounds.get_x() - slack <= x <= bounds.get_x() + bounds.get_width() + slack
-                  and bounds.get_y() - slack <= y <= bounds.get_y() + bounds.get_height() + slack)
-        return entry if inside else None
+        """The entry a press at (x, y) drags. As in Windows: a press on a file's tile or row (the area that lights up) drags the file;
+        a press on the gaps between them or on empty space draws a selection box."""
+        return self._entry_at(x, y)
 
     def _on_drag_prepare(self, source, x, y):
         entry = self._drag_entry_at(x, y)
@@ -1024,15 +1050,29 @@ class ListBrowser(Gtk.Box):
             self._query = ''
             self.on_query('')
         self._cursor = self._anchor = None
+        adjustment = self.scroller.get_vadjustment()
+        at = adjustment.get_value() if keep_view and adjustment is not None else 0
         self._rebuild()
         self.refresh_headers()
         wanted = list(select_paths or keep)
         if wanted:
             self.select_paths(wanted)
-        elif not keep_view:
-            adjustment = self.scroller.get_vadjustment()
-            if adjustment is not None:
-                adjustment.set_value(0)
+        elif at <= 0:
+            self._scroll_to_top()
+
+    def _scroll_to_top(self):
+        """GTK keeps a list anchored to the item it was showing, so replacing the contents could open a folder in its middle.
+        Setting the scroll bar alone does not move that anchor; scroll_to (GTK 4.12+) does."""
+        if self.store.get_n_items() and hasattr(self.view, 'scroll_to'):
+            self.view.scroll_to(0, Gtk.ListScrollFlags.NONE, None)
+        self._to_top()
+        GLib.idle_add(self._to_top)          # once more after the new contents are laid out
+
+    def _to_top(self):
+        adjustment = self.scroller.get_vadjustment()
+        if adjustment is not None:
+            adjustment.set_value(0)
+        return GLib.SOURCE_REMOVE
 
     def _rebuild(self):
         filtering = bool(self._query) and self.local_filter

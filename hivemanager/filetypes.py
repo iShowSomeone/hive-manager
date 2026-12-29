@@ -5,6 +5,7 @@
 # Pure Python: classifies from the MIME type GIO reports, with a file-extension fallback for systems whose shared-mime-info
 # database is incomplete.
 
+import mimetypes
 import os
 
 KINDS = ('folder', 'image', 'text', 'audio', 'video', 'archive', 'file')
@@ -243,6 +244,8 @@ def _glyph_of(entry):
     ext = os.path.splitext(entry.name)[1].lstrip('.').lower()
     if ext == 'ts' and mime.startswith('video/'):
         return entry.kind
+    if not ext and mime:                                    # a cloud file called "Physics [EV]": go by its type
+        ext = (mimetypes.guess_extension(mime) or '').lstrip('.')
     return _GLYPH_EXT.get(ext, entry.kind)
 
 

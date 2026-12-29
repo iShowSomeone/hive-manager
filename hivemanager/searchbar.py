@@ -91,7 +91,11 @@ class SearchBar(Gtk.Revealer):
         close.set_tooltip_text('Close the search (Esc)')
         close.connect('clicked', lambda _b: self.pane.close_search())
         bar.append(close)
-        self.set_child(bar)
+        scroll = Gtk.ScrolledWindow()                            # in a narrow pane the bar scrolls instead of being cut off
+        scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+        scroll.set_propagate_natural_height(True)
+        scroll.set_child(bar)
+        self.set_child(scroll)
         self.sync()
 
     # ------------------------------------------------------------------ filters popover

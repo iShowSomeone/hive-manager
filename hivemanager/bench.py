@@ -182,25 +182,17 @@ def run_selftest(app, window):
         view.on_key(Gdk.KEY_Left, 0)
         assert view.selected_entries(), 'Left lost the selection'
 
-    @step('grid view: a file drag starts on the tile, a rubber band in the empty part of the cell')
+    @step('grid view: a file drag starts anywhere on the tile, a rubber band in the gaps')
     def _():
         view = canvas()
         view.clear_selection()
         row = next(t for t in view._bound if t.get_mapped())
         entry = view._bound[row].entry
         found, cell = row.get_parent().compute_bounds(view.view)
-        found, tile = row.compute_bounds(view.view)
-        centre = (tile.get_x() + tile.get_width() / 2, tile.get_y() + tile.get_height() / 2)
-        assert view._drag_entry_at(*centre) is entry, 'a press on the tile must start a file drag'
-        far = view.DRAG_SLACK + 6
-        spare = cell.get_width() - tile.get_width()
-        if spare > 2 * far + 4:                      # the cell is wider than the tile: its empty edge is rubber-band territory
-            edge = (cell.get_x() + 3, tile.get_y() + tile.get_height() / 2)
-            assert view._entry_at(*edge) is entry, 'a click there still belongs to the item'
-            assert view._drag_entry_at(*edge) is None, 'a press in the empty part of the cell must not grab the file'
-            view._select_entries([entry])
-            assert view._drag_entry_at(*edge) is entry, 'an already selected item can be dragged from anywhere in its cell'
-            view.clear_selection()
+        middle = cell.get_y() + cell.get_height() / 2
+        for x in (cell.get_x() + 2, cell.get_x() + cell.get_width() / 2, cell.get_x() + cell.get_width() - 2):
+            assert view._drag_entry_at(x, middle) is entry, 'a press on the highlighted tile must drag the file'
+        assert view._drag_entry_at(cell.get_x() + cell.get_width() + 3, middle) is None, 'the gap between tiles must not grab a file'
 
     @step('grid view: zoom changes the tile size')
     def _():
