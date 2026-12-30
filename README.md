@@ -5,7 +5,7 @@ drawing code of [Hive Launcher](https://ishowsomeone.github.io/). It runs on any
 (GNOME, KDE Plasma, Xfce, Cinnamon, MATE, Sway, Hyprland and others), on Wayland and X11.
 
 **Contents:** [Features](#features) · [Install](#install) · [Using it](#using-it) · [Cloud storage](#cloud-storage) ·
-[Customising](#customising) · [Command line](#command-line) · [Troubleshooting](#troubleshooting) · [Development](#development)
+[Plugins](#plugins) · [Updates](#updates) · [Customising](#customising) · [Command line](#command-line) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
 <table>
   <tr>
@@ -48,6 +48,7 @@ drawing code of [Hive Launcher](https://ishowsomeone.github.io/). It runs on any
 - An inspector with previews, a folder tree, git information, checksums and tags.
 - Copy, move, trash, undo and redo, batch rename, compress and extract.
 - Optional cloud accounts (Google Drive, OneDrive, Dropbox, MEGA and more).
+- Plugins for viewers, editors and new behaviour, from the official list or any GitHub repository.
 - Themes, presets, colours, animations and configurable menus. English only.
 
 ## Install
@@ -202,6 +203,34 @@ remotes. They need `rclone` and FUSE 3 (MEGA can use MEGAcmd instead); the **Ins
 - Deleting on Google Drive, OneDrive, Dropbox or Box moves the item to the provider's trash. Elsewhere it is permanent, and Hive
   Manager asks first.
 
+## Plugins
+
+Plugins add viewers, editors, external tools and menu actions. Open **Preferences → Plugins** (the first entry, also
+**Plugins…** in the ☰ menu).
+
+| Tab | What it does |
+|---|---|
+| **Installed** | switch plugins on or off, open files with them on double-click, install missing dependencies, remove |
+| **Discover** | install or update official plugins from [hive-manager-plugins](https://github.com/iShowSomeone/hive-manager-plugins) |
+| **Add** | install from a GitHub address, a folder or a `.zip` file |
+
+- A new or updated plugin is **off** until you switch it on. Then right-click a file → **Open in …**.
+- If a plugin needs system packages, Hive Manager lists them, asks you, and installs them with your distribution's package
+  manager (it asks for your password).
+- Plugins open in their own window or run an external program. **Extensions** run inside Hive Manager and can change what it
+  does, so they ask for confirmation first.
+- **A plugin is not sandboxed:** it can do anything your user account can. Only use plugins from people you trust.
+- Plugins are stored in `~/.local/share/hive-manager-plugins`. Uninstalling Hive Manager does not delete them.
+- They are off in administrator mode. If one causes trouble, close Hive Manager and start it with `hive-manager --no-plugins`.
+
+To write your own, see the [plugin guide](docs/PLUGINS.md).
+
+## Updates
+
+**Preferences → About → Check for Updates** compares your version with the latest GitHub release. It contacts GitHub only
+when you press the button and installs nothing: update as described under [Install](#install). The About page also links to the
+release notes and issue tracker, and copies your system details for bug reports.
+
 ## Customising
 
 Open Preferences with `Ctrl+,`. Presets: **Honey Hive** (default), **Neon Nights**, **Holographic**, **Glass Circles**, **Blueprint**, **Terminal**, **Flat & Minimal**. You can save your own look, and export or back up all settings.
@@ -235,6 +264,7 @@ hive-manager --show-folders A B | --show-properties A B         several folders 
 hive-manager -o show_hidden=true -o tile_size=1.2               any option for THIS run only (nothing is saved)
 hive-manager --preset neon --theme gruvbox --shape hexagon      look options for this run (see --help)
 hive-manager --no-restore | --maximized | --fullscreen          how the window starts
+hive-manager --no-plugins                 safe mode: start without any plugin
 
 hive-manager --list WHAT                  presets, themes, shapes, layouts, views, sort-keys, renderers, styles, hovers, patterns,
                                           open-animations, border-styles, border-modes, options   (add --json for scripts)
@@ -264,6 +294,8 @@ the settings and saves it again, so close it first (or change the setting in Pre
 - **No menu entry:** it is created by `sh install.sh`, not by running `python3 hive-manager.py`. On a Live ISO nothing survives
   a reboot, so run the installer once per session.
 - **Something does not start or is missing:** run `hive-manager --doctor`, or `sh install.sh --doctor` for the installation.
+- **A plugin misbehaves:** start with `hive-manager --no-plugins`, then switch it off. Its card shows the last error, and
+  its output is in `~/.local/share/hive-manager-plugin-data/<plugin>/last-run.log`.
 - **Slow or broken behaviour:** `python3 hive-manager.py --selftest --no-save` tests every feature and prints PASS / FAIL;
   `--bench` measures frame times. Preferences has a performance log. Include the output in your bug report.
 
@@ -280,6 +312,8 @@ The tests need `python3-gi` but no display. Set `HIVE_TESTS_FAKE_GTK=1` to use t
 | `hive-manager.py` | entry point |
 | `hivemanager/` | the program: `window.py`, `pane.py`, the views, the inspector, file operations, settings |
 | `hivemanager/cloud/` | cloud accounts and the tool installer |
+| `hivemanager/plugins/` | plugin loading, installing, dependencies and the plugin window host |
+| `docs/PLUGINS.md` | guide for plugin users and authors |
 | `tests/`, `tools/` | tests and developer helpers |
 | `packaging/arch/`, `data/` | packaging files and icons |
 | `install.sh` | the installer |
@@ -287,9 +321,3 @@ The tests need `python3-gi` but no display. Set `HIVE_TESTS_FAKE_GTK=1` to use t
 ## Licence
 
 GPL-3.0-or-later, like Hive Launcher (this project ports its drawing and layout code).
-
-## Plugins
-
-Viewers, editors and extensions are added as plugins: Preferences > Plugins. Official ones live in
-[hive-manager-plugins](https://github.com/iShowSomeone/hive-manager-plugins). See [docs/PLUGINS.md](docs/PLUGINS.md).
-Start with `hive-manager --no-plugins` if a plugin causes trouble. 
