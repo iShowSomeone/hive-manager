@@ -52,7 +52,7 @@ ACTION_ICONS = {
     'Move to…': 'go-next-symbolic', 'Duplicate': 'edit-copy-symbolic', 'Restore': 'edit-undo-symbolic',
     'Empty Trash': 'user-trash-symbolic', 'Unmount': 'media-eject-symbolic', 'Eject': 'media-eject-symbolic',
     'Create Link': 'insert-link-symbolic', 'Show in Folder': 'folder-open-symbolic', 'Connect to Server…': 'network-server-symbolic',
-    'Copy to Other Pane': 'edit-copy-symbolic', 'Move to Other Pane': 'go-next-symbolic', 'Preferences…': 'preferences-system-symbolic',
+    'Copy to Other Pane': 'edit-copy-symbolic', 'Move to Other Pane': 'go-next-symbolic', 'Preferences…': 'preferences-system-symbolic', 'Plugins…': 'application-x-addon-symbolic',
     'New Tab': 'tab-new-symbolic', 'New Window': 'window-new-symbolic', 'Undo': 'edit-undo-symbolic', 'Redo': 'edit-redo-symbolic',
     'Search Subfolders': 'system-search-symbolic', 'Recent': 'document-open-recent-symbolic', 'Trash': 'user-trash-symbolic',
     'Places': 'user-home-symbolic', 'Keyboard Shortcuts': 'input-keyboard-symbolic', 'Forget This Server': 'edit-delete-symbolic',

@@ -375,6 +375,15 @@ label.hive-prefs-note { color: $fg_a65; margin: 0 2px 10px 2px; }
 label.hive-prefs-hint { color: $fg_a65; font-size: $font_sm; margin-top: 2px; }
 .hive-prefs-group { background-color: $fg_a05; border-radius: $r_l; padding: $p4 $p18; margin: 6px 0 4px 0; border: 1px solid $line; }
 .hive-prefs-group button.hive-dialog-button { margin: 10px 0; }
+.hive-plugin-card { padding: 14px; }
+label.hive-plugin-badge { border-radius: 12px; background-color: $accent_a25; color: $fg; font-size: 18px; font-weight: 800; }
+label.hive-plugin-name { font-weight: 700; color: $fg; }
+label.hive-plugin-warn { color: $danger; font-size: $font_sm; }
+button.hive-plugin-tab.on { background-color: $accent_a35; }
+label.hive-about-name { font-size: 26px; font-weight: 800; color: $fg; }
+label.hive-about-pill { padding: 2px 12px; border-radius: 999px; background-color: $accent_a25; color: $fg; font-size: $font_sm; }
+.hive-about-link { padding: $p9 0; border-radius: $r_s; }
+.hive-about-link:hover { background-color: $hover_bg; }
 label.hive-prefs-groupname { color: $fg_a45; font-size: $font_sm; font-weight: bold; margin: 16px 12px 4px 12px; letter-spacing: 1px; }
 window.hive-prefs switch { min-width: 40px; min-height: 22px; margin: 0; padding: 0; border-radius: 999px; border: none; outline: none;
   background-image: none; background-color: $fg_a12; box-shadow: none; color: transparent; }

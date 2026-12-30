@@ -287,6 +287,12 @@ class HiveManagerApp(Gtk.Application):
         startup = str(self.settings.options.get('startup_folder', '') or '').strip()
         startup = os.path.expanduser(startup) if startup else ''
         custom_start = startup if startup and os.path.isdir(startup) and not self.start_location else None
+        if not (self.bench_seconds or self.selftest or admin_is_root()):
+            try:
+                from .plugins import extensions
+                extensions.start()                       # in-process plugins; a broken one switches itself off
+            except Exception as exc:
+                log_error(f'plugins: {exc!r}')
         window = self.open_window(self.start_location or custom_start or fs.home_dir())
         if self.window_state == 'fullscreen':
             window.fullscreen()
@@ -520,6 +526,8 @@ def build_settings(args, loaded):
 
 def main(argv):
     args = parse_args(argv[1:])
+    if args.no_plugins:
+        os.environ['HIVE_NO_PLUGINS'] = '1'
     from . import cli
     code = cli.run_tools(args)                    # terminal commands (hive-manager.py normally ran them before GTK was imported)
     if code is not None:

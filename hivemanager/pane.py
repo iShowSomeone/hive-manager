@@ -31,6 +31,7 @@ from .themes import VIEW_MODES  # noqa: E402
 from .widgets import ClickBox  # noqa: E402
 from . import accessibility, fallbackicons  # noqa: E402
 from . import scripts as script_tools  # noqa: E402
+from .plugins import extensions, registry as plugin_registry  # noqa: E402
 from . import menuconfig  # noqa: E402
 from .log import log_error, log_warn  # noqa: E402
 from .menu import ContextMenu, PropertiesWindow, RenamePopover  # noqa: E402
@@ -476,6 +477,7 @@ class Pane(Gtk.Box):
             self._finish_navigation(path, push)
             self.host.settings.last_folder = path
             self._apply_remembered_view(path)
+            extensions.on_folder_changed(self.host, path)
         self._apply_entries(keep_view, select_paths)
         self._run_after_refresh()
 
@@ -672,8 +674,43 @@ class Pane(Gtk.Box):
             self.navigate(TRASH_LOCATION)
         elif entry.is_dir:
             self.navigate(entry.path)
-        else:
+        elif not self._open_by_plugin(entry):
             self.open_entry(entry)
+
+    def _open_by_plugin(self, entry):
+        """An extension, or a plugin the user chose for double-click, takes over opening this file."""
+        if not entry.path or entry.special or self.kind == 'trash':
+            return False
+        if extensions.on_activate(self.host, entry.path):
+            return True
+        plugin = plugin_registry.double_click_opener(entry.path)
+        if plugin is None:
+            return False
+        self.run_plugin(plugin, [entry.path])
+        return True
+
+    def run_plugin(self, plugin, paths):
+        from .plugins import depsui
+        depsui.offer(self.host, plugin, self.host.flash, lambda: self._launch_plugin(plugin, paths))
+
+    def _launch_plugin(self, plugin, paths):
+        def failed(message):
+            GLib.idle_add(lambda: self.host.flash_error(message) and False)
+        folder = self.current_dir() or os.path.dirname(paths[0])
+        ok, message = plugin_registry.launch(plugin, paths, folder, failed)
+        if ok:
+            self.host.flash(f'Opening in {plugin["name"]}…')
+        else:
+            self.host.flash_error(message)
+
+    def _plugin_actions(self, targets):
+        paths = [e.path for e in targets if e.path and not e.special and not e.is_dir]
+        out = []
+        if paths and self.kind != 'trash':
+            out = [(f'Open in {p["name"]}', lambda p=p: self.run_plugin(p, paths), '')
+                   for p in plugin_registry.openers(paths[0])[:6]]
+        chosen = [e.path for e in targets if e.path and not e.special]
+        return out + extensions.context_actions(self.host, chosen, self.current_dir())
 
     def _on_activate_many(self, entries):
         files = [e for e in entries if not e.is_dir]
@@ -1560,6 +1597,9 @@ class Pane(Gtk.Box):
                         ('Open Terminal Here', lambda: self.open_terminal(entry), '')]
         if not many and (self._deep_active or self.kind == 'recent'):
             actions.append(('Show in Folder', lambda: self.show_in_folder(entry), ''))
+        added = self._plugin_actions(targets)
+        if added:
+            actions += [sep, *added]
         actions += [sep, ('Properties', lambda: self.show_properties(targets), '')]
         return actions
 

@@ -47,11 +47,13 @@ for _option, _title, _hint in uicolors.ELEMENTS:
     COLOR_ROWS.append((_option, _title, _hint, None))
 COLOR_ROWS.append(('surface_gradient_color', 'Gradient end colour', 'Second colour of the Gradient window surface (empty = accent tint)', None))
 PAGE_GROUPS = [
+    ('', [('plugins', 'Plugins')]),             # no heading: on its own at the top
     ('Personalise', [('look', 'Appearance'), ('colors', 'Colours'), ('tiles', 'Honeycomb tiles'), ('animations', 'Animations')]),
     ('Browsing', [('layouts', 'Views'), ('files', 'Files and sorting'), ('finding', 'Search')]),
     ('Panels and menus', [('interface', 'Panels and bars'), ('menus', 'Menus and toolbar')]),
     ('System', [('behaviour', 'General'), ('performance', 'Performance and memory'), ('cloud', 'Cloud storage'),
                     ('advanced', 'Backup and advanced')]),
+    ('', [('about', 'About')]),                 # no heading: a separator, at the very bottom
 ]
 PAGES = [page for _group, pages in PAGE_GROUPS for page in pages]
 PAGE_DESCRIPTIONS = {
@@ -68,6 +70,8 @@ PAGE_DESCRIPTIONS = {
     'performance': 'Memory and processor use. Useful on small or older computers.',
     'cloud': 'Google Drive, MEGA and other cloud storage shown as folders.',
     'advanced': 'Back up or share your settings, diagnostics and reset.',
+    'plugins': 'Add features such as viewers and editors, or change how Hive Manager behaves.',
+    'about': 'Version, updates and links.',
 }
 PAGE_TITLES = dict(PAGES)
 LAZY_PAGES = not os.environ.get('HIVE_EAGER_PREFS')
@@ -264,10 +268,14 @@ class PreferencesWindow(Gtk.Window):
         nav_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         nav_scroll.set_child(nav_list)
         for group, pages in PAGE_GROUPS:
-            heading = Gtk.Label(label=group.upper())
-            heading.set_xalign(0.0)
-            heading.add_css_class('hive-prefs-groupname')
-            nav_list.append(heading)
+            if group:
+                heading = Gtk.Label(label=group.upper())
+                heading.set_xalign(0.0)
+                heading.add_css_class('hive-prefs-groupname')
+                nav_list.append(heading)
+            elif group != PAGE_GROUPS[0][0] or pages != PAGE_GROUPS[0][1]:
+                line = Gtk.Separator(margin_top=14, margin_bottom=8, margin_start=12, margin_end=12)
+                nav_list.append(line)
             for key, title in pages:
                 # A plain box + label, not a Gtk.Button: theme button rules (height, frame, hover colours) overrode our styling.
                 button = ClickBox(on_click=lambda _b, k=key: self.show_page(k))
@@ -294,7 +302,8 @@ class PreferencesWindow(Gtk.Window):
         self._builders = {'look': self._build_look, 'colors': self._build_colors, 'tiles': self._build_tiles, 'animations': self._build_animations,
                           'layouts': self._build_layouts, 'files': self._build_files, 'finding': self._build_finding,
                           'interface': self._build_interface, 'menus': self._build_menus,
-                          'behaviour': self._build_behaviour, 'performance': self._build_performance, 'cloud': self._build_cloud, 'advanced': self._build_advanced}
+                          'behaviour': self._build_behaviour, 'performance': self._build_performance, 'cloud': self._build_cloud, 'advanced': self._build_advanced,
+                          'plugins': self._build_plugins, 'about': self._build_about}
         self._built = set()
         self._build_search_page()
         self.show_page('look')
@@ -795,6 +804,14 @@ class PreferencesWindow(Gtk.Window):
         self._heading(box, 'Terminal')
         self._text(box, 'terminal_command', 'Terminal command', 'e.g. kitty   or   gnome-terminal --working-directory={}')
         self._reset_footer(box, 'behaviour')
+
+    def _build_plugins(self):
+        from . import prefs_plugins
+        prefs_plugins.build_page(self, self._new_page('plugins'))
+
+    def _build_about(self):
+        from . import prefs_about
+        prefs_about.build_page(self, self._new_page('about'))
 
     def _build_advanced(self):
         box = self._new_page('advanced')

@@ -31,6 +31,7 @@ MAIN_LABELS = {
     'search_subfolders': ['Search Subfolders'], 'terminal': ['Open Terminal Here'], 'bookmark': ['Bookmark This Folder'],
     'edit_bookmarks': ['Edit Bookmarks…'], 'recent': ['Recent'], 'trash_view': ['Trash'], 'places_view': ['Places'],
     'connect_server': ['Connect to Server…'], 'custom_actions': ['Custom Actions…'], 'preferences': ['Preferences…'],
+    'plugins': ['Plugins…'],
     'shortcuts': ['Keyboard Shortcuts'], 'frame_meter': ['Frame-Time Meter'],
 }
 MAIN_PREFIXES = {'undo': ['Undo']}
@@ -58,7 +59,7 @@ MAIN_GROUPS = [
                              ('search_subfolders', 'Search Subfolders'), ('terminal', 'Open Terminal Here'), ('bookmark', 'Bookmark This Folder')]),
     ('Places', [('edit_bookmarks', 'Edit Bookmarks…'), ('recent', 'Recent'), ('trash_view', 'Trash'), ('places_view', 'Places'),
                 ('connect_server', 'Connect to Server…')]),
-    ('Application', [('custom_actions', 'Custom Actions…'), ('preferences', 'Preferences…'), ('shortcuts', 'Keyboard Shortcuts'),
+    ('Application', [('custom_actions', 'Custom Actions…'), ('preferences', 'Preferences…'), ('plugins', 'Plugins…'), ('shortcuts', 'Keyboard Shortcuts'),
                      ('frame_meter', 'Frame-Time Meter')]),
 ]
 

@@ -42,6 +42,7 @@ def build_parser():
     start.add_argument('--no-restore', action='store_true', help='do not reopen the tabs of the last session')
     start.add_argument('--maximized', action='store_true', help='open the window maximized')
     start.add_argument('--fullscreen', action='store_true', help='open the window fullscreen')
+    start.add_argument('--no-plugins', action='store_true', help='safe mode: start without any plugin')
     start.add_argument('--no-save', action='store_true', help='do not write the config file (used by --bench / --selftest)')
     start.add_argument('--show-items', '--select', nargs='+', metavar='PATH',
                        help='open the folder of each item and select it (--select is the short name)')

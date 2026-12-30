@@ -35,6 +35,7 @@ from .sidebar import Inspector  # noqa: E402
 from .tags import TagStore  # noqa: E402
 from .thumbs import ThumbLoader  # noqa: E402
 from . import responsive
+from .plugins import extensions  # noqa: E402
 
 FLASH_MS = 3200
 
@@ -1187,11 +1188,13 @@ class HiveWindow(Gtk.ApplicationWindow):
         self.save_config()
         self.flash('Showing hidden files' if self.options['show_hidden'] else 'Hiding hidden files')
 
-    def show_preferences(self):
+    def show_preferences(self, page=None):
         existing = getattr(self, '_prefs_window', None)
         if existing is not None:
             try:
                 existing.present()                 # never stack a second Preferences window on top of the first
+                if page:
+                    existing.show_page(page)
                 return
             except Exception:
                 self._prefs_window = None
@@ -1199,6 +1202,8 @@ class HiveWindow(Gtk.ApplicationWindow):
         with perf.span('prefs_open'):
             self._prefs_window = PreferencesWindow(self, self)
         self._prefs_window.connect('close-request', lambda *_a: setattr(self, '_prefs_window', None) or False)
+        if page:
+            self._prefs_window.show_page(page)
         self._prefs_window.present()
 
     def toggle_meter(self):
@@ -1324,7 +1329,9 @@ class HiveWindow(Gtk.ApplicationWindow):
                 ('Connect to Server…', pane.connect_server, ''),
                 ('', None, 'sep'),
                 ('Custom Actions…', self.edit_actions, ''), ('Preferences…', self.show_preferences, ''),
-                ('Keyboard Shortcuts', lambda: HelpWindow(self).present(), ''), ('Frame-Time Meter', self.toggle_meter, '')]
+                ('Plugins…', lambda: self.show_preferences('plugins'), ''),
+                ('Keyboard Shortcuts', lambda: HelpWindow(self).present(), ''), ('Frame-Time Meter', self.toggle_meter, ''),
+                *extensions.main_actions(self)]
 
     def open_with_chooser(self):
         pane = self.active

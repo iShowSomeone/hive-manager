@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.1 (2026-12-30)
+
+### Added
+- Plugins: viewers and editors in their own windows, external programs, and extensions that change how Hive Manager behaves.
+- Preferences > Plugins: switch on, remove, install from a folder, .zip or GitHub address, and browse the official list.
+- Preferences > About, with Check for Updates (runs only when you press it).
+- Plugins can list distribution packages ("deps" in plugin.json); Hive Manager asks, then installs them.
+- "Plugins…" in the main menu, "Open in <plugin>" in the right-click menu, optional double-click opening.
+- `--no-plugins` starts in safe mode.
+- Guide for users and plugin authors: docs/PLUGINS.md.
+
+### Changed
+- The Flatpak build and the unused Flatpak host helper were removed.
+
 ## 1.0.2 (2026-12-29)
 
 ### Fixed

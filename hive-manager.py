@@ -21,6 +21,11 @@ if __name__ == '__main__':
     if _mode:
         sys.exit(_services.run(_mode))
 
+# A plugin window is its own small program (hivemanager/plugins/host.py).
+if __name__ == '__main__' and sys.argv[1:2] == ['--plugin-host']:
+    from hivemanager.plugins import host as _plugin_host
+    sys.exit(_plugin_host.main(sys.argv[2:]))
+
 # Terminal commands (--doctor, --list, --set, --config-path, --is-running, --quit, --completion ...) need no GTK: they run here, so they
 # also work on a system where GTK is missing, which is exactly when --doctor is needed.
 if __name__ == '__main__':

@@ -629,7 +629,7 @@ ALIASES = {
     'utilities-terminal': 'terminal', 'go-next': 'next', 'go-previous': 'previous', 'go-up': 'up', 'go-down': 'down',
     'pan-up': 'up', 'pan-down': 'down', 'pan-end': 'next', 'pan-start': 'previous', 'edit-undo': 'undo',
     'edit-redo': 'redo', 'media-eject': 'eject', 'insert-link': 'link', 'network-server': 'server',
-    'network-workgroup': 'network', 'preferences-system': 'gear', 'document-open-recent': 'clock',
+    'network-workgroup': 'network', 'preferences-system': 'gear', 'application-x-addon': 'gear', 'document-open-recent': 'clock',
     'user-home': 'home', 'input-keyboard': 'keyboard', 'security-high': 'shield', 'system-run': 'run',
     'action-unavailable': 'unavailable', 'applications-engineering': 'tools', 'utilities-system-monitor': 'monitor',
     'view-conceal': 'eye-off', 'view-reveal': 'eye', 'sidebar-show': 'sidebar', 'text-x-generic': 'text',

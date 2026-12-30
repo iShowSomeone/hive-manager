@@ -287,3 +287,9 @@ The tests need `python3-gi` but no display. Set `HIVE_TESTS_FAKE_GTK=1` to use t
 ## Licence
 
 GPL-3.0-or-later, like Hive Launcher (this project ports its drawing and layout code).
+
+## Plugins
+
+Viewers, editors and extensions are added as plugins: Preferences > Plugins. Official ones live in
+[hive-manager-plugins](https://github.com/iShowSomeone/hive-manager-plugins). See [docs/PLUGINS.md](docs/PLUGINS.md).
+Start with `hive-manager --no-plugins` if a plugin causes trouble. 
