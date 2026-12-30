@@ -40,6 +40,12 @@ drawing code of [Hive Launcher](https://ishowsomeone.github.io/). It runs on any
   <sub>Cloud storage support</sub>
 </p>
 
+<p align="center">
+  <img width="994" height="759" alt="image" src="https://github.com/user-attachments/assets/81369d35-cddb-4a00-baeb-0e90427549e9" /><br />
+  <sub>Plugins</sub>
+</p>
+
+
 
 ## Features
 
